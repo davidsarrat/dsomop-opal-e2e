@@ -111,6 +111,7 @@
   out <- list(concepts = .v2_array(cs$concepts),
               include_descendants = isTRUE(cs$descendants))
   if (isTRUE(cs$mapped)) out$include_mapped <- TRUE
+  if (length(cs$circe$union)) out$union <- lapply(cs$circe$union, .v2w_concept_set_inline)
   if (!is.null(cs$validity_policy)) out$validity_policy <- .ohdsiValidityPolicy(cs$validity_policy)
   if (!is.null(cs$exclude)) {
     out$exclude <- if (inherits(cs$exclude, "omop_concept_set")) {
@@ -191,6 +192,14 @@
     return(.v2w_adapter_event(ctx, ev, context))
   }
   out <- list(table = ev$table)
+  if (!is.null(ev$circe)) {
+    out$circe <- ev$circe
+    if (!is.null(out$circe$visit_set)) out$circe$visit_set <- .v2w_concept_set_inline(out$circe$visit_set)
+    if (!is.null(out$circe$gender_set)) out$circe$gender_set <- .v2w_concept_set_inline(out$circe$gender_set)
+    if (length(out$circe$concept_filters)) out$circe$concept_filters <- lapply(out$circe$concept_filters, function(f) {
+      f$concept_set <- .v2w_concept_set_inline(f$concept_set); f
+    })
+  }
   cs <- .v2c_concept_set(ctx, ev$concepts, context)
   if (!is.null(cs)) out$concept_set <- cs
   if (!is.null(ev$concept_col)) out$concept_col <- ev$concept_col
@@ -416,12 +425,22 @@
   }
   if (inherits(x, "omop_filter")) return(.v2_lower_legacy_filter(ctx, x, context))
   if (!inherits(x, "omop_criterion")) .v2_stop(context, ": invalid criterion.")
+  if (!is.null(x$circe$demographic)) {
+    spec <- x$circe$demographic
+    if (length(spec$concept_filters)) spec$concept_filters <- lapply(spec$concept_filters, function(f) {
+      f$concept_set <- .v2w_concept_set_inline(f$concept_set); f
+    })
+    return(list(circe_demographic = spec))
+  }
+  if (!is.null(x$circe$group_type)) return(list(circe_group = list(type = x$circe$group_type,
+    count = x$circe$group_count, criteria = lapply(x$criteria, .v2w_criterion, ctx = ctx, context = context))))
   switch(x$kind,
     has = , count_is = {
       inner <- list(source = .v2c_source(ctx, x$event, context), op = x$op,
                     n = if (length(x$n) == 2L) .v2_array(x$n) else x$n)
       if (!is.null(x$window)) inner$window <- .v2w_window(ctx, x$window, context)
       if (!identical(x$distinct, "row")) inner$distinct <- x$distinct
+      if (!is.null(x$circe)) inner$circe <- x$circe
       list(has = inner)
     },
     has_not = {
@@ -571,6 +590,8 @@
 
 .v2w_index_source <- function(ctx, src, context) {
   if (.v2_is_param(src)) src <- .v2_param_value(src, context)
+  if (is.list(src) && identical(names(src), "pregnancy_hip"))
+    return(do.call(omop_pregnancy_source, src$pregnancy_hip))
   if (inherits(src, "omop_any_of")) {
     arms <- lapply(src$arms, .v2c_source, ctx = ctx, context = context)
     keys <- vapply(arms, .jcsCanonical, "")
@@ -589,6 +610,11 @@
 .v2w_index <- function(ctx, idx, context) {
   idx <- .v2_resolve_params(idx, context)
   out <- list(source = .v2w_index_source(ctx, idx$source, context), select = idx$select)
+  if (!is.null(idx$circe)) {
+    out$circe <- idx$circe
+    if (!is.null(idx$circe$additional)) out$circe$additional <- .v2w_criterion(ctx, idx$circe$additional, context)
+    out$circe$censors <- lapply(idx$circe$censors, .v2c_source, ctx = ctx, context = context)
+  }
   if (identical(idx$select, "nth")) out$n <- idx$n
   if (!identical(idx$offset, 0L)) out$offset <- idx$offset
   end <- idx$end
@@ -767,6 +793,7 @@
 }
 
 .v2w_derived <- function(d) {
+  if (identical(d$kind, "feature_extraction")) return(d)
   out <- list(kind = d$kind)
   switch(d$kind,
     age = {
@@ -783,7 +810,7 @@
     },
     died = if (!is.null(d$before)) out$before <- d$before,
     observed_days = NULL,
-    charlson = , chads2 = , chadsvasc = , dcsi = , hfrs = {
+    charlson = , chads2 = , chadsvasc = , dcsi = , hfrs = , elixhauser = {
       if (!is.null(d$reference_date)) out$reference_date <- d$reference_date
     },
     NULL)
@@ -953,7 +980,8 @@
   survival = c("outcomes", "tar", "tars", "entry", "censor", "prior_outcome", "format",
                "outcome_mode", "event_order", "washout_days", "tie_policy",
                "same_day_priority", "gap_policy", "transitions", "initial_state",
-               "state_hierarchy", "state_step", "complete"),
+               "state_hierarchy", "state_step", "complete", "min_days_at_risk",
+               "max_days_at_risk", "next_risk_window", "observation_anchor", "day_count"),
   intervals = c("sources", "window", "interval_match", "event_select", "select_n",
                 "select_by", "anchor"),
   temporal_covariates = c("sources", "bin_width", "window", "analyses", "source_analyses"),
@@ -1063,8 +1091,13 @@
                        context = paste0(context, " censor"))
   if (!is.null(o$prior_outcome)) {
     po <- o$prior_outcome
-    out$prior_outcome <- list(lookback = if (is.null(po$lookback)) NULL else
-      .v2_int(po$lookback, paste0(context, " prior_outcome lookback")))
+    if (!is.null(po$window)) {
+      if ("lookback" %in% names(po)) .v2_stop(context, ": prior_outcome takes window or lookback, not both.")
+      out$prior_outcome <- list(window = .v2w_window(ctx, po$window, paste0(context, " prior_outcome window")))
+    } else {
+      out$prior_outcome <- list(lookback = if (is.null(po$lookback)) NULL else
+        .v2_int(po$lookback, paste0(context, " prior_outcome lookback")))
+    }
     if (!is.null(po$action)) out$prior_outcome$action <- po$action
   }
   format <- tolower(o$format %||% "survival")
@@ -1072,7 +1105,8 @@
   out$event_order <- o$event_order %||% .v2_default_event_order(format)
   out$outcome_mode <- o$outcome_mode %||% (if (format == "survival") "composite" else "named")
   for (nm in c("washout_days", "tie_policy", "same_day_priority", "gap_policy",
-               "initial_state", "state_step", "complete")) {
+               "initial_state", "state_step", "complete", "min_days_at_risk",
+               "max_days_at_risk", "next_risk_window", "observation_anchor", "day_count")) {
     if (!is.null(o[[nm]])) out[[nm]] <- o[[nm]]
   }
   if (!is.null(o$transitions)) {
@@ -1088,6 +1122,8 @@
 .v2_check_survival_matrix <- function(o, context) {
   f <- o$format; ord <- o$event_order
   bad <- function(msg) .v2_stop(context, ": ", msg)
+  if (any(c("min_days_at_risk", "max_days_at_risk", "next_risk_window", "observation_anchor", "day_count") %in%
+          names(o)) && f != "survival") bad("risk-duration and day-count controls require format survival.")
   if (f == "survival" && ord == "all") bad("survival requires event_order first or last.")
   if (f == "competing_risk" && ord != "first") bad("competing_risk requires event_order = \"first\".")
   if (f %in% c("recurrent_events", "counting_process") && ord == "last") {
@@ -1463,6 +1499,7 @@
                                    tables = if (length(sc$tables)) .v2_array(as.character(sc$tables)),
                                    combine = if (!identical(sc$combine %||% "union", "union")) sc$combine))
   }
+  .library_check_plan(recipe, plan)
   .v2_validate_plan_semantics(plan)
   .v2_assert_no_class1(plan)
   .v2_assert_schema(plan)
@@ -1473,33 +1510,34 @@
 # referenced by predicates (no free-text predicates, decision 5).
 .v2_assert_no_class1 <- function(plan) {
   bad <- character(0)
-  check <- function(col, where) {
-    if (is.character(col) && length(col) == 1L && .is_blocked_column(col)) {
+  check <- function(col, where, table = NULL) {
+    if (is.character(col) && length(col) == 1L && .is_blocked_column(col, table)) {
       bad <<- c(bad, paste0(col, " (", where, ")"))
     }
   }
-  pred_vars <- function(node, where) {
+  pred_vars <- function(node, where, table = NULL) {
     if (!is.list(node)) return(invisible())
-    if (!is.null(node$var)) check(node$var, where)
-    for (k in intersect(names(node), c("and", "or"))) for (ch in node[[k]]) pred_vars(ch, where)
-    if (!is.null(node$not)) pred_vars(node$not, where)
+    if (!is.null(node$var)) check(node$var, where, table)
+    for (k in intersect(names(node), c("and", "or"))) for (ch in node[[k]]) pred_vars(ch, where, table)
+    if (!is.null(node$not)) pred_vars(node$not, where, table)
   }
   for (nm in names(plan$events)) {
     ev <- plan$events[[nm]]
-    check(ev$value$column, paste0("event '", nm, "' value"))
-    check(ev$concept_col, paste0("event '", nm, "' concept_col"))
+    check(ev$value$column, paste0("event '", nm, "' value"), ev$table)
+    check(ev$concept_col, paste0("event '", nm, "' concept_col"), ev$table)
     pred_vars(ev$where %||% ev$episode_members$where %||% ev$cost$where,
-              paste0("event '", nm, "' where"))
+              paste0("event '", nm, "' where"), ev$table)
   }
   for (nm in names(plan$variables)) {
     v <- plan$variables[[nm]]
-    check(v$raw$column, paste0("variable '", nm, "'"))
-    check(v$reducer$value, paste0("variable '", nm, "' reducer value"))
-    pred_vars(v$reducer$predicate, paste0("variable '", nm, "' predicate"))
+    table <- v$raw$table %||% plan$events[[v$source$event %||% ""]]$table
+    check(v$raw$column, paste0("variable '", nm, "'"), table)
+    check(v$reducer$value, paste0("variable '", nm, "' reducer value"), table)
+    pred_vars(v$reducer$predicate, paste0("variable '", nm, "' predicate"), table)
   }
   for (id in names(plan$populations)) {
     .v2_walk(plan$populations[[id]]$where, function(node) {
-      if (is.list(node) && !is.null(node$person)) pred_vars(node$person, paste0("population '", id, "'"))
+      if (is.list(node) && !is.null(node$person)) pred_vars(node$person, paste0("population '", id, "'"), "person")
     })
   }
   if (length(bad)) {
@@ -1693,6 +1731,7 @@
     src <- p$index$source
     if (!is.null(src$any_of)) return(vapply(src$any_of, function(s) s$event %||% s$interval, ""))
     if (!is.null(src$cohort_definition_id)) return(paste0("cohort:", src$cohort_definition_id))
+    if (!is.null(src$pregnancy_hip)) return("hip:pregnancy")
     return(src$event %||% src$interval)
   }
   if (identical(p$kind, "match")) return(paste0("match:", id))

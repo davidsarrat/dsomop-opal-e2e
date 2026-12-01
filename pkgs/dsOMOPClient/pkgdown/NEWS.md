@@ -1,16 +1,45 @@
-# dsOMOPClient 2.10.7
+# dsOMOPClient 2.10.11
+
+Use matching dsOMOP and dsOMOPClient 2.10.11 packages. No new server methods need publishing.
+
+OMOP Studio is back as an optional point-and-click interface (`ds.omop.studio()`), and the book has new chapters for
+everything added in this release: a library of 24 ready-made study templates; complete OHDSI analysis catalogues
+(QueryLibrary, Achilles, HADES, FeatureExtraction) with the protection each answer carries; data-quality checks;
+derived clinical variables (scores, clinical formulas, kidney injury stages, growth z-scores, doses, polypharmacy,
+treatment pathways, pregnancy episodes, attrition tables); study bundles and `ds.omop.routes()`; and OHDSI
+interoperability (covariate settings, time-at-risk conventions, negative controls, ATLAS definitions, PhenotypeLibrary
+and Strategus specifications). `recipe_explain()` now opens with a short overview.
+
+# dsOMOPClient 2.10.10
+
+Pooled summaries keep a stable shape across sites: non-numeric column statistics report distinct-count bounds instead
+of a missing mean, and value counts keep their person counts.
+
+# dsOMOPClient 2.10.9
 
 Use matching dsOMOP and dsOMOPClient packages for the study examples in this book.
 Publish the installed server methods and options in the selected Opal profile,
 then check its published and running versions from the client.
 
 Concept IDs are categories everywhere, with the same levels at every site.
-Observed categories follow DataSHIELD's factor-level rule; declared lists
+Observed categories follow DataSHIELD's factor-level rule (a person's repeated
+value counts once); declared lists
 (`omop_concept_levels()`, recodes, label maps, concept sets) need no discovery.
-When a site observes more categories than the rule admits and a short public
-vocabulary list holds them, the servers declare that list themselves; dates by
-month or week declare every period of their observed years. Before a pooled
+When a site observes more categories than the rule admits, the servers declare
+a public list that holds them, climbing the vocabulary's hierarchy only as far
+as needed; dates by month or week declare every period of their observed years. Before a pooled
 model, `ds.omop.drop_empty_levels()` drops levels that no site uses.
+
+Tables work as in dsBase: `ds.omop.table()` returns `ds.table()`'s object, per
+site and combined, also for two-way tables (`by =`). Published labels keep only
+letters, digits, `.`, `_`, `-` and `+`, so that every dsBase function can carry
+them on Opal; the codebook keeps the exact names. Categories held by fewer than
+`nfilter.tab` people at a site can be made missing for descriptive tables
+(`ds.omop.drop_small_categories()`, `recipe_execute(small_categories =
+"missing")`, `ds.omop.table(small = "missing")`); see
+[What stays private](../articles/book-12-privacy.html#tables-when-some-categories-have-very-few-people).
+Calls follow dsBaseClient's conventions: `datasources =` for the connections,
+and `type = "split"`, `"combine"` or `"both"` for per-site and pooled results.
 
 The package also provides numeric units, rounding, bins, thresholds,
 transformations, change over time and clinical formulas. Categories support

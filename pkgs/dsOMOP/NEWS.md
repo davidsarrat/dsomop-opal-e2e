@@ -1,3 +1,122 @@
+# dsOMOP 2.10.11
+
+Released together with dsOMOPClient 2.10.11. No new DataSHIELD methods: the published method list is unchanged.
+The server now imports the WHO packages `anthro` and `anthroplus` (installed automatically).
+
+## New analyses and derived variables
+- Weighted comorbidity (Elixhauser, van Walraven weights) and bleeding-risk (HAS-BLED) scores, with explicit component
+  definitions and missing-value handling.
+- Clinical formulas: calculated LDL (Friedewald), QTc (Bazett, Fridericia), body surface area (Mosteller, DuBois),
+  corrected calcium and anion gap, each with explicit units and validity limits; glycated-haemoglobin and WHO anaemia
+  categories.
+- Acute kidney injury stages (KDIGO) from serial creatinine, with timed lookbacks and unit conversion.
+- Paediatric growth z-scores (WHO 2006 and 2007 references) with implausibility flags, computed through WHO's own
+  packages.
+- Cumulative and average daily ingredient doses with unit normalisation and an optional, analyst- or data-manager-
+  supplied DDD reference; ingredient and ATC polypharmacy counts.
+- Protected treatment-pathway counts (combinations, gaps, rare pathways pooled), outcome-anchored HIP pregnancy
+  episodes, and protected cohort and recipe attrition tables that keep suppressed steps visible as suppressed.
+- Complete, pinned catalogues: all OHDSI QueryLibrary and Achilles analyses and the exposed HADES and
+  FeatureExtraction definitions, each with a disclosure class, its rationale and its protection route (person-based
+  suppression, fixed coarsening or deterministic protected histograms). Unsafe individual outputs stay private.
+- Data-quality checks in the style of the DataQualityDashboard (completeness, conformance, plausibility) with the
+  upstream check IDs and thresholds, released as protected aggregates.
+- OHDSI interoperability on the server side: covariate, analysis and temporal reference identifiers, time-at-risk
+  conventions, results-model identities for supported aggregate results (including older CohortMethod exports),
+  negative-control outcomes with protected per-site estimates, and a wider Circe cohort-expression compiler.
+
+## Privacy and protection
+- Every catalogue analysis checks its scope's minimum size before computing anything; empty windows are valid
+  protected answers.
+- Every parameter that can move a patient-level boundary is snapped to the public grid, including nested literals;
+  quoted, exponent and hexadecimal numeric spellings cannot bypass it.
+- Zero and sub-threshold contributors return the same protected answer on every protected distribution route.
+- Outcome protection is owned by the canonical resolved outcome definition together with the realised contributions:
+  equivalent definitions replay the same values, while different definitions are no longer bit-identical when an added
+  concept changes nobody. This keeps the 2.10.10 behaviour; different definitions with identical outcomes give
+  separate draws, as before (see DISCLOSURE_CONTROL.md).
+- Statistics are never computed from source fields: data-quality checks on source fields return
+  `not_served_source_field`. Standard admission and discharge concepts are recognised across CDM 5.3 and 5.4 Visit
+  tables, and the exact name `source_concept_id` is protected like other source concepts.
+- Data-quality and Achilles analyses aggregate in SQL; medicine and pregnancy derivations use bounded streams.
+
+## Other changes
+- Numeric bins and other non-calendar ordered categories no longer carry a date-specific class.
+- Released codebooks report character and Date semantics from the final column type (Date unit `not_applicable`) and
+  include per-column interoperability declarations (concept roles, windows, CDM version, producing method).
+- Recipe attrition requires recipe language 2 (re-export with `recipe_to_plan(..., version = 2)`).
+- Every installed resource is listed with its licence, provenance and checksum in `REFERENCE_DATA_LICENSES.csv`; the
+  package contains no GPL-licensed files.
+
+# dsOMOP 2.10.10 (2026-11-23)
+
+- Version aligned with dsOMOPClient 2.10.10, which fixes pooled summary shapes,
+  optional count columns and data-frame conversion. Server releases and
+  disclosure checks are unchanged.
+
+# dsOMOP 2.10.9 (2026-11-19)
+
+- Copies for tables: `omopAsFactorColumnsDS(kind = "suppress_small")` makes the
+  values of categories (or, for a two-way table, cells) held by fewer than
+  `nfilter.tab` people at a site missing, with secondary suppression so that a
+  total minus a table never gives a small count. Used by
+  `ds.omop.drop_small_categories()` and `ds.omop.table(small = "missing")`; the
+  published table is unchanged.
+- Labels that dsBase's functions carry on Opal: Opal's expression parser rejects
+  spaces, accented letters and most punctuation in strings, and `ds.table()`
+  splits its level list at commas. When the client asks, published factor
+  labels keep ASCII letters, digits, `.`, `_`, `-` and `+` (common Latin
+  letters transliterated with a fixed table, the same at every site; a label in
+  another script takes its identity; collisions get a suffix). Level reports
+  say which columns carry them.
+- Two-way table copies for `ds.omop.table(by = )`.
+- `omopMissingnessDS()` also returns `n_total` and `n_missing`, the banded
+  counts behind each `missing_rate` (persons for person tables, rows
+  otherwise), so clients can pool missingness across servers. `n_missing` is
+  released only when the rate is; nothing else changes and no method needs to
+  be published again. `omopConceptDrilldownDS()` does the same for its
+  missingness (banded record counts; the total is the summary's `n_records`).
+
+# dsOMOP 2.10.8 (2026-11-19)
+
+- Adaptive vocabulary levels: an automatic list climbs the public hierarchy
+  (`concept_ancestor`) only as far as DataSHIELD's level rule needs. At each
+  separation every observed concept takes one ancestor (fewest descendants,
+  then smallest ID); the first separation whose containers, with the kinds and
+  leftover values, pass the rule once is kept, and the list is the valid
+  descendants of those containers of the observed kinds. Sixty observed
+  diagnoses in six subgroups declare those subgroups' concepts, not the whole
+  vocabulary. Only the containers and kinds come from the data, and they are
+  counted under the rule; vocabularies without a hierarchy keep the kinds' list.
+- Fingerprints for long public lists: `omopFactorLevelsDS(fingerprint = TRUE)`
+  sends a plain concept column's list of 500 or more declared vocabulary
+  records as a digest, `omopFactorLevelsDS(list_records = )` returns those
+  records once (only for a column the site's report admits), and
+  `omopAsFactorColumnsDS()` rebuilds a compact shared column from the site's
+  own list, checking the list's digest and a digest of the complete shared
+  resolution. Older clients get full reports and specs as before.
+- Observed levels are weighed against observations: DataSHIELD's
+  `nfilter.levels.density` applies to a column's rows, where a person's
+  repeated value counts once. Copies of a person's value stacked
+  (`omopBindRowsDS`), joined (`omopMergeDS`) or broadcast onto the event rows
+  of a long output no longer loosen the rule; a wide output (one row per
+  person) counts its rows, as before. This applies at publication, to concept
+  level reports, to the levels-in-use report of `ds.omop.drop_empty_levels()`,
+  to staged outputs, to concept dictionaries and to the legacy factor
+  transport. A long or episode output whose observed levels passed only
+  because people repeat their values is now published with its automatic
+  vocabulary list (its observed levels then stay hidden, and the level set is
+  the public list) or, without such a list, refused with the rule named. A
+  copy that lost its person key (a column subset by another package) releases
+  no level through the legacy factor transport.
+- Faster reconciliation: the relevel reuses its report's evidence digest.
+- Corrected: verbs over a published recipe output keep its shared factors.
+  Before, publication presented them again, which failed on every v2 output
+  ("argument is of length zero") and read translated labels as concept IDs.
+  `omopFilterDS` and `omopBindRowsDS` also keep the concept identities of the
+  rows they keep or stack, so level reports (and `ds.omop.table()`) work on
+  their results.
+
 # dsOMOP 2.10.7 (2026-11-19)
 
 - Automatic vocabulary levels: a concept column whose observed levels fail

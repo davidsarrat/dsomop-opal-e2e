@@ -22,7 +22,7 @@ book_fixture_structure <- function() {
     Female = c(20L, 10L, 20L, 10L, 10L, 14L, 4L, 3L, 4L, 3L, 6L),
     Male = c(28L, 14L, 28L, 14L, 14L, 22L, 8L, 3L, 8L, 3L, 6L))
 }
-book_fixture <- function(two_sites=FALSE, threshold=5L, levels_max=NULL, categories=FALSE, formulas=FALSE, symbol="omop", env=parent.frame(), drug_histories=FALSE) {
+book_fixture <- function(two_sites=FALSE, threshold=5L, levels_max=NULL, categories=FALSE, formulas=FALSE, symbol="omop", env=parent.frame(), drug_histories=FALSE, advanced=NULL) {
 library(dsOMOP)
 library(dsOMOPClient)
 library(DSLite)
@@ -212,6 +212,10 @@ if (formulas) {
   duplicates$value_as_number <- duplicates$value_as_number + 12
   DBI::dbWriteTable(db, "measurement", duplicates, append=TRUE)
 }
+if (!is.null(advanced)) {
+  source("tools/book/advanced-fixture.R", local = TRUE)
+  book_advanced_data(db, advanced)
+}
 DBI::dbDisconnect(db)
 
 config <- DSLite::defaultDSConfiguration(include = c("dsOMOP","dsBase"))
@@ -239,7 +243,7 @@ builder <- DSI::newDSLoginBuilder()
 builder$append(server = "site", url = "server", driver = "DSLiteDriver")
 if(two_sites) builder$append(server="site2",url="server2",driver="DSLiteDriver")
 conns <- DSI::datashield.login(builder$build(), assign = FALSE)
-ds.omop.connect(resource = "fixture", conns = conns, symbol = symbol)
+ds.omop.connect(resource = "fixture", datasources = conns, symbol = symbol)
 
 
  list(conns=conns, server=server, path=c(fixture_path,second_path))

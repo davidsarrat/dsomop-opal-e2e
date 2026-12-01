@@ -22,6 +22,10 @@
 
 # Constructor name and arguments that rebuild a language-2 object.
 .v2_ctor_spec <- function(x) {
+  if (!is.null(x$circe)) {
+    options <- x$circe; x$circe <- NULL
+    return(list(ctor = ".circeWrap", args = list(object = x, options = options)))
+  }
   if(!is.null(attr(x,"omop_formula"))) {
     p<-.formulaProvenance(x);attr(x,"omop_formula")<-NULL
     return(list(ctor=".formulaRestore",args=list(variable=x,provenance=p)))
@@ -49,10 +53,12 @@
   if(inherits(x,"omop_variable_bundle")) return(list(ctor="omop_date_parts",args=unclass(x)))
   if (.v2_is_v2_variable(x)) {
     if (identical(x$kind, "reducer")) {
+      # Absent maps must not change existing recipe artifact fingerprints.
       return(list(ctor = "omop_variable",
-                  args = list(name = x$name, event = x$event, reducer = x$reducer,
+                  args = c(list(name = x$name, event = x$event, reducer = x$reducer,
                               where = x$where, visit = x$visit,
-                              broadcast = if (isTRUE(x$broadcast)) TRUE, date_spec=x$date_spec, number_spec=x$number_spec)))
+                              broadcast = if (isTRUE(x$broadcast)) TRUE, date_spec=x$date_spec, number_spec=x$number_spec),
+                           Filter(Negate(is.null), x[intersect(c("labels", "column_names"), names(x))]))))
     }
     if (identical(x$kind, "population_column")) {
       return(list(ctor = "omop_population_column", args = list(name = x$population_column),
@@ -267,7 +273,7 @@
     return(out)
   }
   ctor <- as.character(ctor)[[1L]]
-  allowed <- c(".formulaRestore","omop_number_daily","omop_category_column","omop_category_reduce","omop_timepoint", "omop_timepoints", "omop_visits", ".repeatedScalar", ".categoryIndicatorScalar", "omop_category_rows", "omop_category_indicators", "omop_category", "omop_category_spec", "omop_category_order", "omop_category_recode", "omop_category_rollup", "omop_category_language", "omop_category_missing", "omop_category_binary", "omop_number", "omop_number_spec", "omop_number_pipeline", "omop_number_unit", "omop_number_transform", "omop_number_round", "omop_number_expr", "omop_number_input", "omop_number_rows", "omop_number_column", "omop_number_count", "omop_number_change", "omop_number_derive", "omop_date_spec", "omop_date_components", "omop_date", "omop_date_parts", "omop_time_between", "omop_age_at", "omop_variable", "omop_population_column", "omop_age", "omop_sex", "omop_race",
+  allowed <- c(".circeWrap", ".formulaRestore","omop_number_daily","omop_category_column","omop_category_reduce","omop_timepoint", "omop_timepoints", "omop_visits", ".repeatedScalar", ".categoryIndicatorScalar", "omop_category_rows", "omop_category_indicators", "omop_category", "omop_category_spec", "omop_category_order", "omop_category_recode", "omop_category_rollup", "omop_category_language", "omop_category_missing", "omop_category_binary", "omop_number", "omop_number_spec", "omop_number_pipeline", "omop_number_unit", "omop_number_transform", "omop_number_round", "omop_number_expr", "omop_number_input", "omop_number_rows", "omop_number_column", "omop_number_count", "omop_number_change", "omop_number_derive", "omop_date_spec", "omop_date_components", "omop_date", "omop_date_parts", "omop_time_between", "omop_age_at", "omop_variable", "omop_population_column", "omop_age", "omop_sex", "omop_race",
                "omop_ethnicity", "omop_birth_year_band", "omop_died", "omop_days_to_death",
                "omop_n_observation_periods", "omop_obs_duration", "omop_prior_obs",
                "omop_followup", "omop_observed_days", "omop_score", "omop_concept_set",
@@ -312,6 +318,10 @@
   }
   # A NULL stored argument always equals its constructor default.
   if (!is.null(names(args))) args <- args[!vapply(args, is.null, logical(1))]
+  if (ctor == "omop_variable") for (key in c("labels", "column_names")) {
+    if (is.list(args[[key]])) args[[key]] <- .conceptMap(args[[key]],
+      paste0("omop_variable(): ", key), key == "column_names", wire = TRUE)
+  }
   if (ctor == "omop_date_parts" && is.list(args$parts)) args$parts <- unlist(args$parts, use.names = TRUE)
   obj <- do.call(ctor, args)
   if (!is.null(numeric_storage)) {

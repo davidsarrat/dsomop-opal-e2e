@@ -443,6 +443,10 @@
       attr(value, "omop_concept_reference") <- if (identical(pc$grain, "none")) TRUE else NULL
       columns <- attr(value, "omop_column_contract")
       if (is.null(columns) && !.dsomopDpIsV2(ctx$ir)) columns <- .conceptLegacyColumns(ctx, value, pc$output, pc$component)
+      # A verb's result keeps the shared factors of its published sources:
+      # presenting them again would read their labels as concept IDs. Rows
+      # kept, removed or stacked add no level, so nothing new is released.
+      if (isTRUE(attr(value, "omop_republished", exact = TRUE))) columns <- NULL
       if (!is.null(columns)) value <- .conceptPresent(ctx, value, columns)
     }
     if (inherits(value, "FlowerDatasetDescriptor") && !.dsomopDpIsV2(ctx$ir)) {
@@ -642,7 +646,7 @@ omopStagedRevokeDS <- function(exec_symbol) {
   # a numeric concept column is a retained pre-2.10.6 table.
   unsafe <- concept_columns[!vapply(result[concept_columns], function(column)
     is.character(column) || is.factor(column) && inherits(column, c("dsomop_concept_factor",
-      "dsomop_category_factor", "dsomop_date_factor")), logical(1))]
+      "dsomop_category_factor", "dsomop_date_factor", "dsomop_ordered_factor")), logical(1))]
   if (length(unsafe)) stop("Concept IDs are always categories since 2.10.6. Columns ",
     paste(sQuote(unsafe), collapse = ", "),
     " hold numeric concept IDs; republish the source with ds.omop.plan.execute() before applying row verbs.",
@@ -838,7 +842,8 @@ omopStagedRevokeDS <- function(exec_symbol) {
       domain <- domains[[col]]
       if (!is.null(domain)) {
         levels <- as.character(unlist(domain$levels, use.names = FALSE))
-        frame[[col]] <- if (isTRUE(domain$ordered)) .dateOrdered(as.character(frame[[col]]), levels) else
+        frame[[col]] <- if (isTRUE(domain$ordered)) .presentationOrdered(as.character(frame[[col]]), levels,
+          kind = if ("dsomop_date_factor" %in% classes) "date") else
           .conceptFactor(as.character(frame[[col]]), levels)
       }
       next # A-27/date columns are then restored with their reconciled contract.

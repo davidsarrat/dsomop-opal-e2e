@@ -40,35 +40,46 @@ A record for another dataset would not document this study.
 
 
 ``` r
-vocabularies <- ds.omop.vocab.vocabularies(conns = conns)$per_site
-sources <- ds.omop.cdm.source(conns = conns)$per_site
-vocabulary_rows <- do.call(rbind, lapply(names(vocabularies), function(site) {
-  x <- vocabularies[[site]]
-  x <- x[x$vocabulary_id == "Questionnaire", c("vocabulary_id", "vocabulary_version"), drop = FALSE]
-  data.frame(Site = site, x)
-}))
-vocabulary_rows
+vocabularies <- ds.omop.vocab.vocabularies(datasources = conns)$per_site
+sources <- ds.omop.cdm.source(datasources = conns)$per_site
+vocabularies$site
 ```
 
 
 
-|Site  |vocabulary_id |vocabulary_version |
-|:-----|:-------------|:------------------|
-|site  |Questionnaire |2025-01-01         |
-|site2 |Questionnaire |2026-01-01         |
+|vocabulary_id |vocabulary_version |
+|:-------------|:------------------|
+|Questionnaire |2025-01-01         |
 
 ``` r
-source_rows <- do.call(rbind, lapply(names(sources), function(site)
-  data.frame(Site = site, sources[[site]][c("cdm_source_name", "cdm_version", "source_release_date")])))
-source_rows
+vocabularies$site2
 ```
 
 
 
-|Site  |cdm_source_name                 |cdm_version |source_release_date |
-|:-----|:-------------------------------|:-----------|:-------------------|
-|site  |Synthetic questionnaire dataset |5.4         |2025-01-01          |
-|site2 |Synthetic questionnaire dataset |5.4         |2025-01-01          |
+|vocabulary_id |vocabulary_version |
+|:-------------|:------------------|
+|Questionnaire |2026-01-01         |
+
+``` r
+sources$site[c("cdm_source_name", "cdm_version", "source_release_date")]
+```
+
+
+
+|cdm_source_name                 |cdm_version |source_release_date |
+|:-------------------------------|:-----------|:-------------------|
+|Synthetic questionnaire dataset |5.4         |2025-01-01          |
+
+``` r
+sources$site2[c("cdm_source_name", "cdm_version", "source_release_date")]
+```
+
+
+
+|cdm_source_name                 |cdm_version |source_release_date |
+|:-------------------------------|:-----------|:-------------------|
+|Synthetic questionnaire dataset |5.4         |2025-01-01          |
 
 The questionnaire vocabulary dates are 2025-01-01 and 2026-01-01. Retain both:
 newer wording can change labels even when concept IDs stay the same. Both source
@@ -89,7 +100,7 @@ check <- omop_recipe(variables = list(education = education,
   age = omop_age_at("death"),
   death_period = omop_date("death", omop_date_spec(precision = "year"))),
   outputs = omop_output("people", format = "wide", grain = "person"))
-result <- recipe_execute(check, out = c(people = "D_documented"), conns = conns["site"])
+result <- recipe_execute(check, out = c(people = "D_documented"), datasources = conns["site"])
 published <- recipe_codebook(result)
 published[[1]]$columns[c("name", "semantic_type", "r_type", "unit")]
 ```
@@ -119,7 +130,7 @@ metadata, not patient rows.
 record_dir <- "questionnaire-study"
 dir.create(record_dir, showWarnings = FALSE)
 recipe_save(check, file.path(record_dir, "recipe.json"))
-explanation <- recipe_explain(check)
+explanation <- recipe_explain(check, detail = "semantics", offline = TRUE)
 writeLines(explanation$text, file.path(record_dir, "explanation.txt"))
 writeLines(explanation$digest, file.path(record_dir, "plan-digest.txt"))
 saveRDS(published, file.path(record_dir, "codebook-site.rds"))
@@ -129,7 +140,7 @@ package_versions <- vapply(c("dsOMOPClient", "DSI", "dsBaseClient"),
   function(p) as.character(packageVersion(p)), character(1))
 write.csv(data.frame(Package = names(package_versions), Release = unname(package_versions)),
   file.path(record_dir, "client-packages.csv"), row.names = FALSE)
-saveRDS(ds.omop.server.version(conns = conns), file.path(record_dir, "server-packages.rds"))
+saveRDS(ds.omop.server.version(datasources = conns), file.path(record_dir, "server-packages.rds"))
 list.files(record_dir)
 ```
 
@@ -148,7 +159,7 @@ a database has stayed unchanged.
 
 ``` r
 restored <- recipe_load(file.path(record_dir, "recipe.json"))
-second_result <- recipe_execute(restored, out = c(people = "D_repeated"), conns = conns["site2"])
+second_result <- recipe_execute(restored, out = c(people = "D_repeated"), datasources = conns["site2"])
 saveRDS(recipe_codebook(second_result), file.path(record_dir, "codebook-site2.rds"))
 dsBaseClient::ds.table("D_repeated$death_period",
   useNA = "always", datasources = conns["site2"])$output.list$TABLES.COMBINED_all.sources_counts
@@ -178,7 +189,7 @@ dsBaseClient::ds.table("D_documented$education",
 
 ```
 #> D_documented$education
-#>  Secondary education University education                   NA
+#>  Secondary_education University_education                   NA
 #>                   12                   12                   24
 ```
 
@@ -189,7 +200,7 @@ dsBaseClient::ds.table("D_repeated$education",
 
 ```
 #> D_repeated$education
-#> University qualification                       NA
+#> University_qualification                       NA
 #>                       24                       24
 ```
 
@@ -215,13 +226,16 @@ circe_check$issues[c("path", "remedy")]
 
 
 
-|path                  |remedy                                                                         |
-|:---------------------|:------------------------------------------------------------------------------|
-|\$.AdditionalCriteria |AdditionalCriteria has no implemented adapter; retain the complete definition. |
-|\$.PrimaryCriteria    |Provide an object with the documented structural fields.                       |
+|path                                           |remedy                                                                                                 |
+|:----------------------------------------------|:------------------------------------------------------------------------------------------------------|
+|\$.AdditionalCriteria.CriteriaList[1].Criteria |CustomEra and LocationRegion have no protected table-event equivalent; use a supported CDM event type. |
+|\$.AdditionalCriteria.CriteriaList[1][field:1] |This field has no protected translation; retain the complete source definition.                        |
+|\$.PrimaryCriteria                             |Use the documented object fields.                                                                      |
+|\$.PrimaryCriteria.CriteriaList                |Supply at least one entry event.                                                                       |
 
-The check identifies structural problems in this example, so it is not ready for
-extraction. Attempt the strict import and read its refusal:
+This example deliberately omits the entry definition and includes an
+unrecognised clause. The check identifies those structural problems, so it is
+not ready for extraction. Attempt the strict import and read its refusal:
 
 
 ``` r
@@ -230,12 +244,15 @@ recipe_import_circe(circe_json)
 
 ```
 #> Error:
-#> ! unsupported_circe_construct: $.AdditionalCriteria; AdditionalCriteria has no implemented adapter; retain the complete definition. Inspect recipe_circe_check() for all structural issues.
+#> ! unsupported_circe_construct: $.AdditionalCriteria.CriteriaList[1].Criteria; CustomEra and LocationRegion have no protected table-event equivalent; use a supported CDM event type. Inspect recipe_circe_check() for all structural issues.
 ```
 
-`unsupported_circe_construct` identifies the unsupported `AdditionalCriteria`
-rule. Keep the complete cohort definition and implement that rule in a reviewed
-native recipe before extracting. A successful strict import means every construct had an adapter;
+`unsupported_circe_construct` points inside the malformed `AdditionalCriteria`
+clause; it does not mean that all additional criteria are unsupported.
+[Chapter 26](book-26-ohdsi.html) works through a complete supported definition.
+For a real cohort, retain the complete definition and implement any required
+unsupported rule in a reviewed native recipe before extracting.
+A successful strict import means every construct had an adapter;
 you must still compare the translated population with the intended inclusion and
 exclusion rules. Never delete a scientific criterion merely to make an import succeed.
 
@@ -250,16 +267,20 @@ column represent, and are they ordered?
 ``` r
 columns <- recipe_codebook(result)[[1]]$columns
 period <- match("death_period", columns$name)
-data.frame(Year = columns$levels[[period]]$labels,
-  Type = columns$r_type[[period]])
+columns$levels[[period]]$labels
 ```
 
+```
+#> [1] "2023" "2024"
+```
 
+``` r
+columns$r_type[[period]]
+```
 
-|Year |Type           |
-|:----|:--------------|
-|2023 |ordered_factor |
-|2024 |ordered_factor |
+```
+#> [1] "ordered_factor"
+```
 
 The levels are 2023 and 2024 in chronological order. A column called “year” could
 instead be numeric or a Date under a different declaration; its name alone is insufficient.
@@ -278,7 +299,7 @@ For a small successful example, the person-count analysis needs no settings:
 
 ``` r
 person_counts <- ds.omop.analysis.run("dsomop:demo.person_count_by_gender",
-  conns = conns["site"])
+  datasources = conns["site"])
 person_counts$pooled[c("gender_name", "n_persons")]
 ```
 
@@ -304,7 +325,7 @@ which scientific rule must the alternative preserve?
 
 ``` r
 ds.omop.analysis.run("dsomop:incidence.rate",
-  params = list(clean_window = 365), conns = conns)
+  params = list(clean_window = 365), datasources = conns)
 ```
 
 ```

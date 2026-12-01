@@ -111,6 +111,8 @@
   if (!is.null(x$options$date_spec) || any(vapply(date_vars, function(v) !is.null(v$date_spec) || (v$derived$kind %||% "") %in% c("calendar_date", "date_part"), logical(1)))) ops <- c(ops, "date.presentation")
   if (any(vapply(date_vars, function(v) (v$derived$kind %||% "") %in% c("time_between", "age_at"), logical(1)))) ops <- c(ops, "date.elapsed")
   add <- function(...) ops <<- c(ops, ...)
+  circe <- function(x) is.list(x) && (!is.null(x$circe) || !is.null(x$circe_group) || !is.null(x$circe_demographic) || !is.null(x$union) || any(vapply(x, circe, logical(1))))
+  if (circe(x)) add("population.circe")
   events <- x$events %||% list()
   if (length(x$concept_sets %||% list()) ||
       any(vapply(events, function(e) !is.null(e$concept_set), logical(1)))) {
@@ -136,6 +138,7 @@
       add("population.index")
       if (identical(p$index$select, "first_eligible")) add("population.first_eligible")
       if (!is.null(p$index$source$any_of)) add("population.any_of")
+      if (!is.null(p$index$source$pregnancy_hip)) add("population.pregnancy_hip")
     }
     if (identical(kind, "criteria")) add("population.criteria")
     if (identical(kind, "setop")) add("population.setop")
@@ -168,11 +171,17 @@
       }
     }
     if (!is.null(v$derived)) add("variable.derived")
+    if (identical(v$derived$kind, "feature_extraction")) add("variable.feature_extraction")
     if (!is.null(v$raw)) add("variable.raw")
     if (!is.null(v$population_column)) add("variable.population_column")
   }
   for (o in x$outputs %||% list()) {
     add(paste0("output.", o$format))
+    if (identical(o$format, "survival") &&
+        (any(c("min_days_at_risk", "max_days_at_risk", "next_risk_window", "observation_anchor", "day_count") %in%
+             names(o$options)) || !is.null(o$options$prior_outcome$window))) {
+      add("output.survival.risk_controls")
+    }
     if (identical(o$format, "long") && isTRUE(o$options$event_log)) add("output.long.event_log")
     if (identical(o$format, "survival") &&
         any(vapply(o$options$censor %||% list(), function(cz) {
@@ -242,6 +251,7 @@
   }
   for (id in names(recipe$populations %||% list())) {
     p <- recipe$populations[[id]]
+    if (!is.null(p$circe_v2)) add(paste0("population '", id, "': Circe compatibility operators"))
     if (!is.null(p[["index"]])) add(paste0("population '", id, "': omop_index()"))
     if (!is.null(p$match)) add(paste0("population '", id, "': omop_match()"))
     if (!is.null(p$coverage)) add(paste0("population '", id, "': omop_coverage()"))
@@ -435,9 +445,12 @@
     !is.null(p$index$source$cohort_definition_id) || !is.null(p$cohort_definition_id)
   }, logical(1))
   if (any(pops_cohort)) tables <- c(tables, "cohort")
+  if (any(vapply(x$populations %||% list(), function(p)
+    !is.null(p$index$source$pregnancy_hip), logical(1))))
+    tables <- c(tables, "condition_occurrence", "procedure_occurrence", "observation", "measurement")
   for (v in .numberVariables(x)) {
     k <- v$derived$kind %||% ""
-    if (k %in% c("charlson", "chads2", "chadsvasc", "dcsi", "hfrs")) {
+    if (k %in% c("charlson", "chads2", "chadsvasc", "dcsi", "hfrs", "elixhauser")) {
       tables <- c(tables, "condition_occurrence")
       vocab <- TRUE
     }
@@ -467,8 +480,8 @@
 .plan_v2_federation <- function(plan, symbol, conns) {
   if (length(conns) < 2L) return(plan)
   manifest <- .plan_v2_manifest(plan)
-  comparison <- ds.omop.compare(symbol = symbol, conns = conns,
-                                tables = names(manifest$tables))
+  comparison <- .quiet_aliases(ds.omop.compare(
+    symbol = symbol, conns = conns, tables = names(manifest$tables)))
   if (length(comparison$column_errors %||% character(0)) > 0L) {
     stop("Cannot establish a common schema contract: schema introspection failed for ",
          paste(names(comparison$column_errors), collapse = ", "), ".", call. = FALSE)
@@ -503,7 +516,7 @@
 #' @keywords internal
 .plan_v2_preview <- function(plan, symbol, conns) {
   session <- .get_session(symbol)
-  conns <- conns %||% session$conns
+  conns <- .resolve_datasources(conns, symbol, session)
   .v2_assert_supported(plan, session, names(conns))
   plan <- .plan_v2_federation(plan, symbol, conns)
   .ds_safe_aggregate(conns, expr = call("omopPlanPreviewDS", session$res_symbol,

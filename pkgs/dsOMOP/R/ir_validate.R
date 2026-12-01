@@ -71,7 +71,8 @@
       else if (!is.null(src[["interval"]])) src[["interval"]]
       else if (!is.null(src[["cohort_definition_id"]])) {
         paste0("cohort:", format(src[["cohort_definition_id"]], scientific = FALSE))
-      } else if (!is.null(src[["any_of"]])) {
+      } else if (!is.null(src[["pregnancy_hip"]])) "hip:pregnancy"
+      else if (!is.null(src[["any_of"]])) {
         vapply(.irItems(src[["any_of"]]), function(r) r[["event"]] %||% r[["interval"]] %||% "", "")
       } else if (!is.null(src[["legacy_spec"]])) "legacy_spec"
       else character(0)
@@ -93,6 +94,8 @@
   if (key %in% c("and", "or")) {
     items <- .irItems(node[[key]])
     for (i in seq_along(items)) .irWalkCriteria(items[[i]], f, paste0(path, "/", key, "/", i - 1L))
+  } else if (identical(key, "circe_group")) {
+    for (i in seq_along(node[[key]]$criteria)) .irWalkCriteria(node[[key]]$criteria[[i]], f, paste0(path, "/circe_group/criteria/", i - 1L))
   } else if (identical(key, "not")) {
     .irWalkCriteria(node[["not"]], f, paste0(path, "/not"))
   } else {
@@ -180,6 +183,12 @@
   group <- intersect(nm, c("and", "or"))
   if (length(group)) {
     for (child in .irItems(node[[group[[1L]]]])) .irTreeStats(child, depth + 1L, stats)
+  } else if (identical(nm, "circe_group")) {
+    for (child in .irItems(node$circe_group$criteria)) .irTreeStats(child, depth + 1L, stats)
+  } else if (identical(nm, "circe_demographic")) {
+    d <- node$circe_demographic
+    .irTreeStats(d$dates, depth + 1L, stats)
+    stats$values <- stats$values + length(unlist(d[c("age", "concept_filters")], use.names = FALSE))
   } else if (identical(nm, "not")) {
     .irTreeStats(node[["not"]], depth + 1L, stats)
   } else if (identical(nm, "person")) {
@@ -231,6 +240,8 @@
   }
   pops <- ir[["populations"]] %||% list()
   for (i in seq_along(pops)) {
+    push(paste0("/populations/", names(pops)[[i]], "/index/circe/additional"), pops[[i]]$index$circe$additional, "criteria",
+         list(kind = "population", population = names(pops)[[i]]))
     push(paste0("/populations/", names(pops)[[i]], "/where"), pops[[i]][["where"]], "criteria",
          list(kind = "population", population = names(pops)[[i]]))
   }
@@ -488,6 +499,16 @@
       has_tars <- length(opts[["tars"]] %||% list()) > 0L
       if (has_tar == has_tars) add(base, ": survival takes exactly one of tar or tars")
       fmt <- opts[["format"]]; ord <- opts[["event_order"]]; tie <- opts[["tie_policy"]]
+      risk_fields <- c("min_days_at_risk", "max_days_at_risk", "next_risk_window", "observation_anchor", "day_count")
+      if (any(risk_fields %in% names(opts)) && !identical(fmt, "survival")) {
+        add(base, ": risk-duration and day-count controls require format survival")
+      }
+      if (identical(opts[["observation_anchor"]], "index")) {
+        coverage_policy <- .populationCoveragePolicy(ir, out[["rows"]])
+        if (identical(coverage_policy[["policy"]], "union")) {
+          add(base, ": index observation anchor needs one containing observation period, not union coverage")
+        }
+      }
       if (identical(fmt, "survival") && identical(ord, "all")) add(base, "/event_order: survival requires event_order first or last")
       if (identical(fmt, "competing_risk") && !identical(ord, "first")) add(base, "/event_order: competing_risk requires event_order first")
       if (fmt %in% c("recurrent_events", "counting_process") && identical(ord, "last")) add(base, "/event_order: recurrent/counting formats require event_order first or all")
@@ -640,6 +661,19 @@
     if (st[["nodes"]] > max_nodes) add(t[["path"]], ": predicate size exceeds the server cap of ", max_nodes)
     if (st[["values"]] > max_values) add(t[["path"]], ": predicate values exceed the server cap of ", max_values)
   }
+  for (e in names(ev)) if (!is.null(ev[[e]]$circe)) {
+    values <- length(unlist(ev[[e]]$circe, use.names = FALSE))
+    if (values > max_values) add("/events/", e, "/circe: predicate values exceed the server cap of ", max_values)
+    if (length(ev[[e]]$circe$calculated) + length(ev[[e]]$circe$concept_filters) > max_nodes)
+      add("/events/", e, "/circe: predicate size exceeds the server cap of ", max_nodes)
+  }
+  for (p in names(pops)) if (!is.null(pops[[p]]$index$circe)) {
+    idx <- pops[[p]]$index
+    if (!identical(idx$select, "all") || !is.null(idx$offset) && idx$offset != 0L ||
+        (!is.null(idx$end) && (!identical(idx$end$strategy, "observation_end") || (idx$end$pad %||% 0L) != 0L)) || isFALSE(idx$restrict_to_observation))
+      add("/populations/", p, "/index/circe: Circe stages require select=all, zero offset, observation coverage and their own end strategy")
+    if (length(idx$circe$censors) > max_nodes) add("/populations/", p, "/index/circe/censors: size exceeds the server predicate cap of ", max_nodes)
+  }
   # the node cap counts the nodes a language 2.0 client wrote; the nodes the v1
   # lowering synthesises (one event and variable per feature, ...) are bounded
   # by the v1 caps instead (outputs, feature specs, filter complexity)
@@ -666,6 +700,8 @@
   if (!is.null(ir$options$date_spec) || any(vapply(date_vars, function(v) !is.null(v$date_spec) || (v$derived$kind %||% "") %in% c("calendar_date", "date_part"), logical(1)))) ops <- c(ops, "date.presentation")
   if (any(vapply(date_vars, function(v) (v$derived$kind %||% "") %in% c("time_between", "age_at"), logical(1)))) ops <- c(ops, "date.elapsed")
   op <- function(...) ops <<- c(ops, ...)
+  circe <- function(x) is.list(x) && (!is.null(x$circe) || !is.null(x$circe_group) || !is.null(x$circe_demographic) || !is.null(x$union) || any(vapply(x, circe, logical(1))))
+  if (circe(ir)) op("population.circe")
   if (length(ir[["concept_sets"]]) || any(vapply(ir[["events"]] %||% list(), function(e) !is.null(e[["concept_set"]]), logical(1)))) op("concept_set")
   for (e in ir[["events"]] %||% list()) {
     if (!is.null(e[["episode_members"]])) op("event.episode_members")
@@ -686,6 +722,7 @@
       op("population.index")
       if (identical(p[["index"]][["select"]], "first_eligible")) op("population.first_eligible")
       if (!is.null(p[["index"]][["source"]][["any_of"]])) op("population.any_of")
+      if (!is.null(p[["index"]][["source"]][["pregnancy_hip"]])) op("population.pregnancy_hip")
     }
     if (identical(kind, "criteria")) op("population.criteria")
     if (identical(kind, "setop")) op("population.setop")
@@ -711,6 +748,7 @@
       if (identical(v[["reducer"]][["coverage"]], "effective_supply")) op("reducer.covered_days.effective_supply")
     }
     if (!is.null(v[["derived"]])) op("variable.derived")
+    if (identical(v$derived$kind, "feature_extraction")) op("variable.feature_extraction")
     if (!is.null(v[["raw"]])) op("variable.raw")
     if (!is.null(v[["population_column"]])) op("variable.population_column")
   }
@@ -718,6 +756,10 @@
     op(paste0("output.", o[["format"]]))
     if (identical(o[["format"]], "long") && isTRUE(o[["options"]][["event_log"]])) op("output.long.event_log")
     if (identical(o[["format"]], "survival")) {
+      if (any(c("min_days_at_risk", "max_days_at_risk", "next_risk_window", "observation_anchor", "day_count") %in%
+              names(o[["options"]])) || !is.null(o[["options"]][["prior_outcome"]][["window"]])) {
+        op("output.survival.risk_controls")
+      }
       if (any(vapply(.irItems(o[["options"]][["censor"]]), function(c) is.list(c) && (!is.null(c[["censor"]]) || !is.null(c[["event"]]) || !is.null(c[["interval"]])), logical(1)))) {
         op("output.survival.censor_source")
       }

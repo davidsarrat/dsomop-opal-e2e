@@ -1,3 +1,168 @@
+# dsOMOPClient 2.10.11
+
+Use with dsOMOP 2.10.11.
+
+## New
+- OMOP Studio is back: `ds.omop.studio(conns)` opens an optional Shiny interface (install `shiny` and `bslib`) for
+  protected exploration, concept discovery, recipe authoring with JSON/YAML/R interchange and ATLAS exchange,
+  execution, the analysis catalogues and the OHDSI tools. It shows only what the public functions return, and marks
+  unavailable or possibly suppressed values instead of showing them as zeros.
+- A recipe library of 24 versioned study templates (`recipe_library_list()`, `recipe_library_describe()`,
+  `recipe_library_instantiate()`), with explicit inputs, output contracts and ordinary editable recipes.
+- Constructors for the new derived variables: comorbidity and bleeding-risk scores, clinical formulas, KDIGO acute
+  kidney injury, WHO growth z-scores, doses with a supplied DDD reference, polypharmacy, treatment pathways, HIP
+  pregnancy episodes and attrition tables.
+- Study tools: save and reload a study's recipes, customised templates and parameters in one bundle with integrity
+  and version checks; `ds.omop.routes()` explains which protection route each kind of question takes; a
+  baseline/follow-up helper with difference, ratio and percentage change.
+- OHDSI interoperability: import FeatureExtraction covariate settings; exchange time-at-risk definitions with
+  CohortMethod/IncidencePrevalence conventions; declare negative controls and prepare protected per-site estimates for
+  client-side calibration; exchange a much wider range of ATLAS cohort definitions, with a clear message for each
+  construct that has no protected equivalent; load PhenotypeLibrary definitions by ID; read Strategus specifications
+  and run their supported parts.
+- The analysis catalogue views show upstream provenance, disclosure classes and protection routes.
+
+## Changes
+- `recipe_explain()` starts with a short overview of outputs, data, population and privacy; `detail = "summary"` gives
+  the previous technical view and `detail = "semantics"` the full detail. Baseline age explanations distinguish exact
+  age from age bands.
+- Empty aggregate results say that rows are absent or suppressed below the disclosure threshold instead of reporting an
+  invalid locator or frame.
+- Prospective codebooks use the final presentation type for text and Date metadata; date-like names no longer override
+  a declared type.
+- Cleanup after a refused publication is silent when the objects are already gone; real cleanup failures stay visible.
+- Recipe interchange preserves concept presentation maps, and generated R scripts quote recipe names safely.
+- Negative-control results print their protection per outcome and per server, including missing estimates.
+- Recipe attrition requires recipe language 2.
+- The tutorial book has new chapters on the recipe library, the analysis catalogues, the OHDSI tools, derived clinical
+  variables, study tools, interoperability and Studio, and every chapter was re-run on the current API.
+
+# dsOMOPClient 2.10.10 (2026-11-23)
+
+- Pooled column statistics retain the fields for the column type. Non-numeric
+  summaries no longer contain a NULL mean. The cross-site distinct count is
+  `n_distinct = NA`: `n_distinct_max` is the largest site cardinality (a lower
+  bound), and `n_distinct_sum` is their sum (an upper bound). Both bounds are
+  NA when any site cardinality is unavailable; `n_distinct_basis` explains them.
+- Pooled count frames retain optional count columns such as `n_persons` when
+  some sites omit them, with NA for unavailable totals. Empty sites and absent
+  drilldown components no longer silently become partial strict pools.
+- `as.data.frame()` handles scalar summaries, matrices and nested results for
+  split, combine and both views, including direct pooled list summaries.
+  Nested components use list columns. Unavailable fields within pooled results
+  use typed NA, with a reason, instead of NULL or silently disappearing.
+- Vocabulary unions retain metadata columns supplied by only some sites.
+  Common table and column listings show NA for metadata that differs between
+  sites. Concept-list bounds require every site's page and total.
+- Pooling continues to use only released summaries. Non-additive statistics
+  without a pooling rule remain NA; counts and weighted summaries retain their
+  existing banded-count interpretation. Site-specific outputs and refused
+  whole pooled views retain their documented behavior.
+
+# dsOMOPClient 2.10.9 (2026-11-19)
+
+- `ds.omop.table()` returns `ds.table()`'s object: per-site and combined counts
+  and proportions, the validity message and, with `report.chisq.tests`, the
+  tests, with the exact published labels and the declared categories that no
+  site has. New arguments `by` (two-way tables), `useNA`,
+  `report.chisq.tests` and `small = "missing"`. The pooled counts it returned
+  before are `$output.list$TABLES.COMBINED_all.sources_counts`, also given by
+  `as.table()`; printing shows the combined and per-site tables. Positional
+  calls `ds.omop.table(data, column, conns)` keep working. Factor columns of
+  copies without a published contract (made by `ds.omop.drop_empty_levels()` or
+  `ds.omop.drop_small_categories()`) go to `ds.table()` as they are.
+- `ds.omop.drop_small_categories()`: a copy where categories held by fewer than
+  `nfilter.tab` people at a site are missing (with secondary suppression), then
+  without levels no site uses, so `ds.summary()` and `ds.table()` work on it.
+  Use it for descriptive tables; group rare categories for models.
+- `recipe_execute()` and `ds.omop.plan.execute()` gain `small_categories =
+  "missing"`: the published outputs then have those categories missing at each
+  site in every factor column, keeping their levels, labels and codebook
+  (in-memory outputs, dsOMOP 2.10.9 servers).
+- Published factor labels work in every dsBase function on Opal by default
+  (for example `Acute_myocardial_infarction`, `Neumonia`): spaces, accents and
+  punctuation that Opal's parser or `ds.table()` reject are replaced, the same
+  at every site, when every server runs dsOMOP 2.10.9; labels declared in a
+  recipe follow the same rule (`"under 18"` is published as `under_18`). The
+  codebook keeps the exact names (`names`); `options(dsomop.safe_labels =
+  FALSE)` keeps exact names in the published labels (they then work in
+  `ds.omop.table()` but not in dsBase's `ds.table()` on Opal).
+- dsBaseClient conventions (see `?dsomop_conventions`): every function that
+  contacts the servers accepts `datasources` (`NULL` uses the OMOP session's
+  connections, or `DSI::datashield.connections_find()`); result views use
+  `type = "split"`, `"combine"` or `"both"` with the real default in the
+  signature; single-output assigning functions accept `newobj`. Old names keep
+  working with a one-time message: `conns`, `scope`, `pool`, `policy`
+  (`ds.omop.query.pool()`, now `pooling_policy`), `new_name` (now `newobj`),
+  `type` in `ds.omop.merge()` (now `join`) and `combine` (now `scope_combine`
+  in `ds.omop.analysis.run()`, `ds.omop.meta.effect_estimate()` and
+  `recipe_execute()`). With no connections given, `ds.omop.connect()` and
+  `ds.omop.server.version()` now find them like dsBaseClient does (they used
+  only DSI's default connections), and the DP functions use the `"omop"`
+  session's connections first.
+- Count and table readers (`ds.omop.table.stats()`, `ds.omop.domain.coverage()`,
+  `ds.omop.date.counts()`, `ds.omop.value.counts()`, `ds.omop.crosstab()`,
+  `ds.omop.concept.locate()`, `ds.omop.achilles.results()`) now return per-server
+  and pooled results by default, like `ds.dim()` and `ds.table()`; readers of
+  means and distributions stay per server. `type = "pooled"` now means
+  `"both"`, as `scope = "pooled"` always did.
+- One rule when pooling is impossible: `type = "both"` keeps the per-server
+  results with `pooled = NULL` and `meta$pooling_reason`, and `type =
+  "combine"` stops with the reason. `ds.omop.dp.release()`,
+  `ds.omop.analysis.run()`, `ds.omop.ohdsi.results()` and the catalog readers
+  used to stop for `"both"` too. Pooled results describe their method in
+  `meta$pooling`, and printing shows the view type. With one server, a pooled
+  result equal to that server's answer is not printed twice.
+- `type` on more readers, with their old shape kept: `ds.omop.tables()`,
+  `ds.omop.columns()`, `ds.omop.cohort.list()`,
+  `ds.omop.disclosure.settings()`, `ds.omop.dp.status()`,
+  `ds.omop.plan.preview()`, `ds.omop.plan.validate()`, `recipe_preview()` and
+  `recipe_validate()` still return their per-server list (`[[1]]`, `names()`,
+  `res$<server>` and loops work as before), which also carries the view:
+  `$pooled` (for tables and columns, what every server has; for disclosure
+  settings, the negotiated federation contract), `$per_site` and `$meta`;
+  printing shows the view. `ds.omop.cdm.source()`, `ds.omop.cdm.version()`
+  (pooled: a consensus) and the vocabulary readers take `type` too.
+- Corrected pooled views: missingness now pools (with dsOMOP 2.10.9 servers;
+  older ones give `pooled = NULL` with the reason); value counts keep
+  `n_persons`; concept prevalence follows `metric` and `top_n` and keeps
+  `n_records`; drilldowns keep the date range and missingness; table
+  statistics keep `date_range`; cross-tabs keep their axis metadata; histogram
+  bins are matched by their edges, so bins suppressed on different servers no
+  longer shift; `ds.omop.value.histogram()` keeps the per-server histograms
+  when only the shared range fails.
+- `as.data.frame()` of a split result stacks every server with a `server`
+  column (it returned the first server only). `recipe_preview_stats()` returns
+  one frame per server with a `table` column (it listed tables as servers).
+- Smaller fixes: `ds.omop.date.counts()` accepts `cohort`;
+  `ds.omop.comorbidity()` refuses two different tables instead of ignoring
+  `tableB`, and uses the table's own concept column; `ds.omop.status()`
+  reports ping errors per server; `recipe_explain()` takes `offline`;
+  `ds.omop.prevalence()` and `ds.omop.distribution()` take `pooling_policy`;
+  `ds.omop.concept.list()` labels its summed `total_count` as an upper bound
+  and adds `total_count_max`; `pooling_policy` is validated on entry; call code
+  records non-default arguments such as `pooling_policy`;
+  `ds.omop.achilles.heel()` is documented as always refusing.
+
+# dsOMOPClient 2.10.8 (2026-11-19)
+
+- With dsOMOP 2.10.8 servers, automatic vocabulary lists are adaptive: each
+  server climbs the vocabulary hierarchy only as far as DataSHIELD's rule
+  needs, so many observed diagnoses publish with the concepts of a few groups
+  instead of a whole terminology.
+- Long public lists travel as fingerprints: servers send their list's digest,
+  the client reads each distinct list once, and servers holding the same list
+  rebuild the shared levels from it (checked by digest). Naming provenance stays
+  on the client. Results equal the full transport, which older servers keep.
+- With dsOMOP 2.10.8 servers, the level rule counts a person's repeated value
+  once: a person-level variable repeated on the event rows of a long output,
+  stacked or joined, is weighed against its people, as in a wide output. A
+  long output whose observed levels passed only through such repetition now
+  gets its automatic vocabulary list, or is refused with the rule named.
+- Corrected: `ds.omop.filter()` and `ds.omop.bind_rows()` work on reconciled
+  recipe outputs and keep their shared levels, and `ds.omop.table()` and
+  `ds.omop.drop_empty_levels()` work on their results (needs dsOMOP 2.10.8).
+
 # dsOMOPClient 2.10.7 (2026-11-19)
 
 - With dsOMOP 2.10.7 servers, a concept column with more observed levels than

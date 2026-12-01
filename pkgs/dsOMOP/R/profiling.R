@@ -77,15 +77,17 @@
 #' An explicit override must be a genuine, releasable concept column:
 #' \itemize{
 #'   \item it must EXIST on this table (so it cannot reach another table);
-#'   \item it must NOT be blocked (\code{is_blocked}) - this rejects every
-#'     \code{*_source_value} / \code{*_source_concept_id} column (which must be
-#'     treated as if it does not exist) and all other PII, closing the
+#'   \item it must NOT be blocked (\code{is_blocked}) - this rejects source
+#'     values and source-system concept IDs (which must be treated as if they
+#'     do not exist) and all other PII, closing the
 #'     source-value filter leak;
 #'   \item it must be a concept column (name ends in \code{_concept_id}) that is
 #'     not a source concept - this additionally rejects identifier / person-key
 #'     columns (\code{person_id}, \code{*_occurrence_id}, foreign keys), which
 #'     are not concepts and must never be used as a scope filter.
 #' }
+#' Standard admission and discharge concepts on registered Visit tables are
+#' attributes, including the source-named admission field in CDM 5.3.
 #' Anything else stops with a generic error. Returns NULL only when NO override
 #' is given and the table has no default domain concept column.
 #'
@@ -105,8 +107,8 @@
          call. = FALSE)
   }
   crow <- cols[cols$column_name == concept_col, , drop = FALSE]
-  # Fail-closed: a blocked column (any *_source_value / *_source_concept_id or
-  # other PII) is never a valid scope filter - treat it as if it does not exist.
+  # A blocked source value, source-system concept or other PII is never a valid
+  # scope filter; reviewed standard Visit attributes have their own CDM role.
   if (isTRUE(crow$is_blocked[1])) {
     stop("Concept column '", concept_col, "' is not a valid scope column.",
          call. = FALSE)
@@ -149,7 +151,7 @@
   crow <- col_df[col_df$column_name == column, , drop = FALSE][1, , drop = FALSE]
 
   blocked <- isTRUE(crow$is_blocked[1]) || isTRUE(crow$is_sensitive[1]) ||
-    .detectSensitiveColumns(column)
+    .detectSensitiveColumns(column, table)
   if (blocked) {
     stop("Column '", column,
          "' is blocked (sensitive) and cannot be profiled.", call. = FALSE)
@@ -662,7 +664,11 @@
 #' @param columns Character vector; columns to check (NULL = all)
 #' @param cohort_table Character; cohort temp table name to scope the
 #'   population (INNER JOIN on subject_id), or NULL.
-#' @return Data frame with column_name and missing_rate
+#' @return Data frame with \code{column_name}, \code{missing_rate},
+#'   \code{n_total} and \code{n_missing}. The counts are banded like every
+#'   other released count (persons for person-bearing tables, rows otherwise);
+#'   \code{n_missing} is released exactly when \code{missing_rate} is, so a
+#'   client can pool the rates as a ratio of sums.
 #' @keywords internal
 .profileMissingness <- function(handle, table, columns = NULL,
                                 cohort_table = NULL) {
@@ -689,7 +695,7 @@
     # Exclude blocked/free-text columns. Identifier missingness is safe because
     # this endpoint emits only a population-gated rate, never identifier values.
     safe <- !col_df$is_blocked & !col_df$is_sensitive &
-      !vapply(col_df$column_name, .detectSensitiveColumns, logical(1))
+      !vapply(col_df$column_name, .detectSensitiveColumns, logical(1), table = table)
     columns <- col_df$column_name[safe]
   }
 
@@ -722,6 +728,8 @@
   results <- data.frame(
     column_name = character(0),
     missing_rate = numeric(0),
+    n_total = numeric(0),
+    n_missing = numeric(0),
     stringsAsFactors = FALSE
   )
 
@@ -758,9 +766,16 @@
         (n_missing == 0 || missing_banded > 0)) {
       rate <- round(missing_banded / total_banded, 2)
     }
+    # The banded counts behind the rate, for pooling across servers. The total
+    # is the gated population (at least nfilter.subset units), banded as in
+    # table statistics; the missing count is released only together with the
+    # rate, i.e. when both the missing and the non-missing groups pass
+    # nfilter.tab, and is banded the same way.
     results <- rbind(results, data.frame(
       column_name = col,
       missing_rate = rate,
+      n_total = total_banded,
+      n_missing = if (is.na(rate)) NA_real_ else missing_banded,
       stringsAsFactors = FALSE
     ))
   }
@@ -2306,7 +2321,9 @@
 #' @param concept_id Integer; concept ID to drill into
 #' @param concept_col Character; concept column (NULL = auto-detect)
 #' @return Named list with summary, numeric_summary, categorical_values,
-#'   date_range, missingness
+#'   date_range, missingness (\code{column_name}, \code{missing_rate} and
+#'   the banded record counts behind it, \code{n_total} and \code{n_missing},
+#'   the latter released exactly when the rate is)
 #' @keywords internal
 .profileConceptDrilldown <- function(handle, table, concept_id,
                                       concept_col = NULL) {
@@ -2545,13 +2562,15 @@
 
   # --- 5. Missingness within concept-filtered rows ---
   safe_cols <- !col_df$is_blocked & !col_df$is_sensitive &
-    !vapply(col_df$column_name, .detectSensitiveColumns, logical(1))
+    !vapply(col_df$column_name, .detectSensitiveColumns, logical(1), table = table)
   check_cols <- col_df$column_name[safe_cols]
   total <- summary_raw$n_records[1]
   total_banded <- .bandCount(total, settings$nfilter_band)
 
   missingness <- data.frame(column_name = character(0),
                             missing_rate = numeric(0),
+                            n_total = numeric(0),
+                            n_missing = numeric(0),
                             stringsAsFactors = FALSE)
 
   if (!is.na(total) && total > 0) {
@@ -2590,9 +2609,14 @@
           total_banded > 0 && (n_missing == 0 || missing_banded > 0)) {
         rate <- round(missing_banded / total_banded, 2)
       }
+      # The banded record counts behind the rate, for pooling: the total is
+      # the drilldown's banded record count (its summary), the missing count
+      # is released only with the rate (both groups pass nfilter.tab).
       missingness <- rbind(missingness, data.frame(
         column_name = col,
         missing_rate = rate,
+        n_total = total_banded,
+        n_missing = if (is.na(rate)) NA_real_ else missing_banded,
         stringsAsFactors = FALSE
       ))
     }

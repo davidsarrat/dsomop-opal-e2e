@@ -109,7 +109,7 @@
   ds.omop.connect(resource = symbol, symbol = symbol, conns = conns)
   connected <- TRUE
   settings <- ds.omop.disclosure.settings(symbol = symbol, conns = conns)
-  expect_identical(names(settings), "site1")
+  expect_identical(names(settings$per_site), "site1")
   expect_equal(settings$site1$nfilter_subset, 5L)
   sid <- server$getSessionIds()
   stopifnot(length(sid) == 1L)
@@ -332,6 +332,7 @@ test_that("staged recipe parity permits only fractional CSV rounding", {
   rec <- if (!is.null(variant) || identical(recipe, "13-parametrised")) env$bound else env$rec
   expect_length(recipe_params(rec), 0L)
   frozen <- jsonlite::fromJSON(plan_file, simplifyVector = FALSE)
+  if (identical(recipe, "12-circe-baseline")) frozen <- .circe_staged_reference(frozen)
   expect_identical(.plan_v2_digest(recipe_to_plan(rec))$sha256,
                    .plan_v2_digest(frozen)$sha256, info = label)
   expected <- jsonlite::fromJSON(expected_file, simplifyVector = FALSE)$outputs

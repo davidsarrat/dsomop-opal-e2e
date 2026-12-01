@@ -1217,7 +1217,7 @@ print.omop_window <- function(x, ...) {
 #' \code{unique/drop/drop}.
 #'
 #' @param source An event, era, \code{list(cohort_definition_id = n)} or
-#'   \code{omop_any_of()}.
+#'   \code{omop_any_of()} or \code{omop_pregnancy_source()}.
 #' @param select Candidate selection (see Details).
 #' @param n Row for \code{select = "nth"}.
 #' @param offset Day offset added to the source start.
@@ -1257,6 +1257,8 @@ omop_index <- function(source, select = c("first", "first_eligible", "last", "al
 
 .v2_index_source <- function(source) {
   if (.v2_is_param(source) || inherits(source, "omop_any_of")) return(source)
+  if (is.list(source) && identical(names(source), "pregnancy_hip"))
+    return(do.call(omop_pregnancy_source, source$pregnancy_hip))
   if (is.list(source) && !inherits(source, c("omop_event", "omop_interval")) &&
       identical(names(source), "cohort_definition_id")) {
     id <- source$cohort_definition_id
@@ -1593,7 +1595,7 @@ print.omop_reducer <- function(x, ...) {
 #' bounds starting at 0). Exact age and exact birth components are ordinary
 #' quasi-identifier columns on assign paths (released only through the final
 #' minimum-persons rule). \code{omop_score()} computes a comorbidity score
-#' (charlson, chads2, chadsvasc, dcsi, hfrs) over conditions on or before the
+#' (charlson, chads2, chadsvasc, dcsi, hfrs, elixhauser) over conditions on or before the
 #' reference date (the index when \code{NULL}).
 #'
 #' @param reference \code{"index"} or \code{"today"} (today's date is
@@ -1730,11 +1732,19 @@ omop_observed_days <- function(window) {
 }
 
 #' @rdname omop_age
+#' @param components For type=has_bled, a named list of nine binary numeric
+#'   declarations; see \code{\link{omop_has_bled}}.
+#' @seealso \code{\link{omop_has_bled}} for HAS-BLED and Elixhauser definitions.
 #' @export
-omop_score <- function(type, reference_date = NULL) {
+omop_score <- function(type, reference_date = NULL, components = NULL) {
   if (missing(type)) stop("omop_score(): type is required.", call. = FALSE)
-  type <- .v2_choice(type, c("charlson", "chads2", "chadsvasc", "dcsi", "hfrs"),
+  type <- .v2_choice(type, c("charlson", "chads2", "chadsvasc", "dcsi", "hfrs", "elixhauser", "has_bled"),
                      "omop_score(): type")
+  if (type == "has_bled") {
+    if (!is.null(reference_date)) stop("HAS-BLED uses the component anchors; omit reference_date.", call. = FALSE)
+    return(omop_has_bled(components))
+  }
+  if (!is.null(components)) stop("components is only used for HAS-BLED.", call. = FALSE)
   .v2_variable("derived", derived = list(kind = type,
                reference_date = .v2_date(reference_date, "omop_score(): reference_date")))
 }
@@ -1867,6 +1877,7 @@ print.omop_match <- function(x, ...) {
 }
 
 .v2_source_label_any <- function(s) {
+  if (is.list(s) && identical(names(s), "pregnancy_hip")) return("HIP pregnancy episodes")
   if (inherits(s, "omop_any_of")) {
     return(paste0("any of (", paste(vapply(s$arms, .v2_source_label, ""), collapse = ", "), ")"))
   }

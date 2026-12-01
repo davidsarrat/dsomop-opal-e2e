@@ -582,13 +582,14 @@ omopAnalysisReconcileRatio <- function(df, numerator_col, denominator_col,
 #' @return List of \code{omop_analysis_entry} objects keyed by entry name.
 #' @keywords internal
 .omopAnalysisAchillesEntries <- function(handle) {
-  c(
+  existing <- c(
     .omopAchillesPersonEntries(handle),
     .omopAchillesObsPeriodEntries(handle),
     .omopAchillesConceptCountEntries(handle),
     .omopAchillesRecordCountEntries(handle),
     .omopAchillesDistEntries(handle)
   )
+  c(existing, .omopAchillesCompleteEntries(handle, existing))
 }
 
 # --- Adapter 3: OHDSI result tables ------------------------------------------
@@ -4294,13 +4295,19 @@ omopAnalysisReconcileRatio <- function(df, numerator_col, denominator_col,
     .omopAnalysisAchillesEntries(handle),
     .omopAnalysisOhdsiEntries(handle),
     .omopAnalysisDemoEntries(handle),
-    .omopAnalysisDiagnosticEntries(handle)
+    .omopAnalysisDiagnosticEntries(handle),
+    .derivedCatalogEntries(handle),
+    .dqdCatalogEntries(handle)
   )
+  native <- c(native, .omopQueryLibraryCompleteEntries(handle, native))
+  native <- c(native, .omopHadesCatalogueEntries(handle, native))
+  native <- c(native, .omopFeatureExtractionCatalogueEntries())
 
   # Append pack-contributed entries, rejecting any id that collides with a
   # native id or another pack's id (fail-closed; never silently overwrite).
   pack <- .omopAnalysisPackEntries(handle, existing = native)
-  entries <- .omopAnalysisAttachPoolingContracts(c(native, pack))
+  entries <- .omopAnalysisAttachDisclosureClasses(
+    .omopAnalysisAttachPoolingContracts(c(native, pack)))
 
   .omopAnalysisWarnDeps(handle, entries)
 
@@ -4383,6 +4390,9 @@ omopAnalysisReconcileRatio <- function(df, numerator_col, denominator_col,
     name = character(0), domain = character(0), adapter = character(0),
     mode = character(0), unit = character(0), description = character(0),
     params = character(0), cdm_version = character(0),
+    disclosure_class = character(0), protection_route = character(0),
+    disclosive = logical(0),
+    availability = character(0),
     accepts_cohort = logical(0),
     accepts_tables = logical(0), requires_cohort = logical(0),
     has_plot = logical(0), stringsAsFactors = FALSE
@@ -4401,6 +4411,10 @@ omopAnalysisReconcileRatio <- function(df, numerator_col, denominator_col,
       description    = substr(e$description, 1, 200),
       params         = .omopAnalysisParamSummary(e$params),
       cdm_version    = e$meta$cdm_version %||% NA_character_,
+      disclosure_class = e$disclosure$class,
+      protection_route = e$disclosure$protection,
+      disclosive = e$disclosure$disclosive,
+      availability = e$meta$availability %||% "supported",
       accepts_cohort = isTRUE(e$scope$accepts_cohort),
       accepts_tables = isTRUE(e$scope$accepts_tables),
       # Discovery aids: whether an un-scoped run errors (the cohort IS the
@@ -4432,6 +4446,10 @@ omopAnalysisReconcileRatio <- function(df, numerator_col, denominator_col,
     params      = e$params,
     compute_kind = e$compute$kind,
     disclosure  = e$disclosure,
+    upstream = e$meta$upstream,
+    availability = e$meta$availability %||% "supported",
+    definition = e$meta$definition %||% e$description,
+    route_instructions = e$meta$route_instructions,
     scope       = e$scope,
     adapter     = e$meta$adapter %||% "unknown",
     cdm_version = e$meta$cdm_version,
@@ -4505,9 +4523,33 @@ omopAnalysisReconcileRatio <- function(df, numerator_col, denominator_col,
   for (pname in names(params)) {
     val <- params[[pname]]
     if (is.null(val)) next
+    if (identical(entry$name, "dsomop:derived.dose") && identical(pname, "ddd_reference")) {
+      sanitized[[pname]] <- .derivedDddReference(val)
+      next
+    }
+    if (identical(entry$meta$alias_target %||% entry$name, "dsomop:cm.effect_estimate") && identical(pname, "outcome_definition")) {
+      sanitized[[pname]] <- .omopControlOutcome(val)
+      next
+    }
+    if (identical(entry$name, "dsomop:derived.attrition") && identical(pname, "attrition_spec")) {
+      sanitized[[pname]] <- .derivedAttritionSpec(val)
+      next
+    }
     if (length(val) != 1L || is.na(val)) {
       stop("Analysis '", entry$name, "': parameter '", pname,
            "' must be one non-missing scalar.", call. = FALSE)
+    }
+    spec <- spec_by_name[[pname]]
+    if (identical(spec$type, "reference_text") &&
+        identical(entry$meta$adapter, "querylibrary_reference")) {
+      reference <- .omopQueryLibraryReferenceSpec(entry$meta$querylibrary_id)
+      declared <- Filter(function(p) identical(p$name, pname) &&
+        identical(p$type, "reference_text"), reference$params)
+      if (length(declared) != 1L || !is.character(val) ||
+          nchar(val, type = "bytes") > 256L || grepl("[\r\n]", val))
+        stop("Reference text must be one declared string of at most 256 bytes.", call. = FALSE)
+      sanitized[[pname]] <- val
+      next
     }
     .validateString(as.character(val))
 
@@ -4520,6 +4562,14 @@ omopAnalysisReconcileRatio <- function(df, numerator_col, denominator_col,
     # fail-closed numeric sanitizer .query_exec trusts.
     spec <- spec_by_name[[pname]]
     ptype <- if (!is.null(spec)) spec$type %||% "" else ""
+    if (identical(ptype, "date")) {
+      cand <- as.character(val)
+      parsed <- tryCatch(as.Date(cand, format = "%Y-%m-%d"), error = function(e) as.Date(NA))
+      if (!grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", cand) || is.na(parsed) || format(parsed, "%Y-%m-%d") != cand)
+        stop("Analysis date parameters must be valid YYYY-MM-DD dates.", call. = FALSE)
+      sanitized[[pname]] <- cand
+      next
+    }
     if (identical(ptype, "enum") || identical(ptype, "bool")) {
       choices <- if (identical(ptype, "bool")) {
         c("0", "1", "TRUE", "FALSE", "true", "false")
@@ -4690,7 +4740,7 @@ omopAnalysisReconcileRatio <- function(df, numerator_col, denominator_col,
 #' @keywords internal
 .omopAnalysisResolveScope <- function(handle, scope = NULL, combine = "union",
                                       ctx = NULL) {
-  private <- .cohortPrivateContext(ctx)
+  .cohortPrivateContext(ctx)
   if (is.null(scope)) return(NULL)
 
   # Normalise to a list of scope sources. A single omop.table frame is itself a
@@ -4702,7 +4752,7 @@ omopAnalysisReconcileRatio <- function(df, numerator_col, denominator_col,
     list(scope)
   }
   sources <- Filter(Negate(is.null), sources)
-  if (length(sources) == 0) return(NULL)
+  if (length(sources) == 0) stop("Analysis scope contains no population.", call. = FALSE)
 
   cohorts <- character(0)
   for (src in sources) {
@@ -4714,7 +4764,7 @@ omopAnalysisReconcileRatio <- function(df, numerator_col, denominator_col,
     }
   }
   cohorts <- cohorts[!is.na(cohorts) & nzchar(cohorts)]
-  if (length(cohorts) == 0) return(NULL)
+  if (length(cohorts) == 0) stop("Analysis scope contains no population.", call. = FALSE)
 
   # Fold multiple cohort sources into one scoped temp cohort on subject_id.
   combine <- match.arg(tolower(combine), c("union", "intersect"))
@@ -4732,7 +4782,7 @@ omopAnalysisReconcileRatio <- function(df, numerator_col, denominator_col,
 
   # Re-gate the final scope BEFORE running (fail-closed).
   count_sql <- paste0("SELECT COUNT(DISTINCT subject_id) AS n FROM ", scoped)
-  if (!private) .assertMinPersons(handle = handle, sql = count_sql)
+  .assertMinPersons(handle = handle, sql = count_sql)
   scoped
 }
 
@@ -4882,15 +4932,52 @@ omopAnalysisReconcileRatio <- function(df, numerator_col, denominator_col,
 #' @return \code{df} with the per-patient invariant enforced.
 #' @keywords internal
 .omopAnalysisGate <- function(handle, df, entry) {
+  if (identical(entry$name, "dsomop:dqd.checks") && identical(entry$meta$adapter, "dqd"))
+    return(.dqdGate(df))
+  if (identical(entry$meta$adapter, "querylibrary_reference"))
+    return(.omopQueryLibraryReferenceGate(df, entry))
+  if (identical(entry$meta$adapter, "achilles_complete")) {
+    dist <- identical(entry$disclosure$unit, "dist")
+    expected <- .omopAchillesCompleteColumns(dist)
+    if (!is.data.frame(df) || !identical(names(df), expected) || !is.numeric(df$n_persons))
+      stop("Achilles output violates its reviewed release schema.", call. = FALSE)
+    s <- .omopDisclosureSettings()
+    df <- df[is.finite(df$n_persons) & df$n_persons >= max(s$nfilter_subset, s$nfilter_tab), , drop = FALSE]
+    # Database drivers infer count/identifier types differently for absent and
+    # suppressed groups. Empty answer types must not reveal that distinction.
+    if (!nrow(df)) return(.omopAchillesCompleteEmpty(dist))
+  }
   if (!is.data.frame(df) || nrow(df) == 0) return(df)
-
+  if (identical(entry$name, "dsomop:derived.attrition")) {
+    return(.derivedAttritionGate(handle, df, entry))
+  }
+  if (!is.null(entry$meta$querylibrary_id)) {
+    disc <- entry$disclosure
+    bases <- if (identical(disc$unit, "person")) disc$count_cols else
+      unique(c(disc$person_id_col, disc$dist_count_col))
+    bases <- intersect(bases, names(df))
+    s <- .omopDisclosureSettings()
+    for (basis in bases) {
+      if (!is.numeric(df[[basis]])) stop("QueryLibrary person support must be numeric.", call. = FALSE)
+      df <- df[is.finite(df[[basis]]) & df[[basis]] >= max(s$nfilter_subset, s$nfilter_tab), , drop = FALSE]
+    }
+  }
+  if (identical(entry$meta$adapter, "querylibrary_catalogue") &&
+      identical(entry$meta$availability, "supported")) {
+    if (!identical(names(df), entry$meta$output_fields) ||
+        !"n_persons" %in% names(df) ||
+        !all(vapply(df[entry$disclosure$count_cols], is.numeric, logical(1))))
+      stop("QueryLibrary output violates its reviewed release schema.", call. = FALSE)
+    s <- .omopDisclosureSettings()
+    df <- df[is.finite(df$n_persons) & df$n_persons >= max(s$nfilter_subset, s$nfilter_tab), , drop = FALSE]
+  }
   disc <- entry$disclosure
   settings <- .omopDisclosureSettings()
   strict <- isTRUE(settings$query_strict)
 
   # source_value / source_concept_id columns are treated as nonexistent.
-  drop_cols <- grep("_source_value$|_source_concept_id$", names(df),
-                    ignore.case = TRUE, value = TRUE)
+  drop_cols <- names(df)[grepl("_source_value$", names(df), ignore.case = TRUE) |
+                          .sourceConceptColumn(names(df))]
   if (length(drop_cols) > 0) {
     df <- df[, setdiff(names(df), drop_cols), drop = FALSE]
   }
@@ -5377,9 +5464,10 @@ omopAnalysisReconcileRatio <- function(df, numerator_col, denominator_col,
   # One read snapshot for the whole run (dsOMOP 2.10.3, review R03): support,
   # owners, overlays and the fixed-synopsis generation read one data state.
   if (!.dsomopReadSnapshotActive(handle)) {
-    out <- .dsomopWithReadSnapshot(handle, .omopAnalysisRun(
+    out <- tryCatch(.dsomopWithReadSnapshot(handle, .omopAnalysisRun(
       handle, name, params = params, scope = scope, combine = combine,
-      assign = assign, assign_date_handling = assign_date_handling))
+      assign = assign, assign_date_handling = assign_date_handling)),
+      error = .omopAnalysisSchemaError)
     return(out)
   }
   temp_tables_before <- unique(handle$temp_tables %||% character(0))
@@ -5425,17 +5513,13 @@ omopAnalysisReconcileRatio <- function(df, numerator_col, denominator_col,
   } else if (!is.null(release_contract)) {
     release_route <- .omopToolsReleaseRoute(handle, release_contract,
                                             scoped = !is.null(scope))
-  } else if (!assign) {
+  } else if (!assign && !(identical(entry$meta$adapter, "querylibrary_reference") &&
+                          !identical(entry$meta$querylibrary_id, "CS01"))) {
     .dsomopRequireStandardStatistics()
   }
   # An always-protected view (a threshold view of one protected histogram)
   # without its mechanism returns a stable unavailable status after only the
   # parent admission: its raw tail support is never re-tested (B09).
-  if (!is.null(release_route) &&
-      identical(release_route$protection, "unavailable")) {
-    return(.omopToolsReleaseUnavailable(handle, sanitized, release_contract,
-                                        release_route, snap))
-  }
   release_protected <- !is.null(release_route) &&
     release_route$protection %in% .DSOMOP_RELEASE_PROTECTED &&
     !isTRUE(release_contract$mixed)
@@ -5513,6 +5597,12 @@ omopAnalysisReconcileRatio <- function(df, numerator_col, denominator_col,
     } else {
       scoped <- .omopAnalysisResolveScope(handle, scope, combine)
     }
+  }
+
+  .omopAnalysisCheckDependencies(handle, entry)
+  if (!is.null(release_route) && identical(release_route$protection, "unavailable")) {
+    return(.omopToolsReleaseUnavailable(handle, sanitized, release_contract,
+                                        release_route, snap))
   }
 
   # Protected route: the contract computes person-level bounded contributions
