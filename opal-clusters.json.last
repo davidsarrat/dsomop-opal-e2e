@@ -1,0 +1,1 @@
+[{"name": "default","servers": [{"name": "rserver~23b9a347-19c9-4bc8-98f1-cf00d58f3540","cluster": "default","version": "4.6.1","running": true,"sessionCount": 0,"busySessionCount": 0,"cores": 4,"freeMemory": 13387960,"app": {"id": "23b9a347-19c9-4bc8-98f1-cf00d58f3540","name": "rserver","type": "rock","cluster": "default","server": "http://rock:8085"}}]}]
