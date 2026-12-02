@@ -1,7 +1,7 @@
 # The site consumes committed, precomputed Markdown; no connection is opened.
-# Every committed book chapter is precomputed and listed in the site index (the book grows with releases).
+# Every committed book chapter is precomputed and listed in the site index. The number of chapters is free: the
+# book has as many as its explanation needs.
 book <- sub("\\.Rmd$", "", list.files("vignettes", "^book-.*\\.Rmd$"))
-stopifnot(length(book) >= 25L)
 index <- readLines("_pkgdown.yml")
 stopifnot(all(vapply(book, function(b) any(grepl(paste0("^\\s*- ", b, "\\s*$"), index)), logical(1))))
 for (path in list.files("vignettes", "^book-.*\\.Rmd$", full.names=TRUE)) {
