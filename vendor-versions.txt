@@ -1,0 +1,12 @@
+candidate: Version: 2.10.13 (pkgs/dsOMOP, vendored from a committed branch)
+R version 4.6.1 (2026-06-24) 
+DBI 1.4.0 
+RPostgres 1.4.10 
+RMariaDB 1.4.0 
+arrow 26.0.1.1 
+duckdb not installed 
+SqlRender not installed 
+testthat 3.3.2 
+service container a902e7ecb68f4e11ac12b843f98896d0_mariadb114sha25667873d30a17f6a9c331f06363b2fa15f38abca415529966d67c84f87f82439fe_6a872b: mariadb:11.4@sha256:67873d30a17f6a9c331f06363b2fa15f38abca415529966d67c84f87f82439fe
+service container c647dadb6a584ed884f6e3de706bb965_mysql84sha256b3b90af2a6552ae30c266fdb7d5dd55f3afb72404bb78d37fe8a23eb857fd3fb_7cceb8: mysql:8.4@sha256:b3b90af2a6552ae30c266fdb7d5dd55f3afb72404bb78d37fe8a23eb857fd3fb
+service container 9ba098fdb8554413800c33b6294c1ac3_postgres16sha25695206741a5b214807675e14165369d05b93a9cf692223b616d07cca227e74b0b_b659ef: postgres:16@sha256:95206741a5b214807675e14165369d05b93a9cf692223b616d07cca227e74b0b
