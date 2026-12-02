@@ -1,0 +1,375 @@
+dsOMOP: optional database drivers not installed: odbc. Install with: install.packages(c('odbc'))
+dsOMOP v2.10.12 loaded. OMOP CDM resource resolver registered.
+✔ | F W  S  OK | Context
+
+⠏ |          0 | vendor-db-integration-intervals                                
+⠋ |          1 | vendor-db-integration-intervals                                
+[ws5 vendor] postgresql PostgreSQL 16.14 
+
+⠹ |          3 | vendor-db-integration-intervals                                
+⠸ |          4 | vendor-db-integration-intervals                                
+⠴ |          6 | vendor-db-integration-intervals                                
+⠦ |          7 | vendor-db-integration-intervals                                
+⠧ |          8 | vendor-db-integration-intervals                                
+⠙ |         12 | vendor-db-integration-intervals                                
+⠸ |         14 | vendor-db-integration-intervals                                
+⠴ |         16 | vendor-db-integration-intervals                                
+[ws5 vendor] mariadb MariaDB 11.4.12 
+
+⠧ |         18 | vendor-db-integration-intervals                                
+⠇ |         19 | vendor-db-integration-intervals                                
+⠏ |         20 | vendor-db-integration-intervals                                
+⠋ |         21 | vendor-db-integration-intervals                                
+⠙ |         22 | vendor-db-integration-intervals                                
+⠹ |         23 | vendor-db-integration-intervals                                
+⠇ |         29 | vendor-db-integration-intervals                                
+⠋ |         31 | vendor-db-integration-intervals                                
+[ws5 vendor] mysql MySQL 8.4.11 
+
+⠹ |         33 | vendor-db-integration-intervals                                
+⠸ |         34 | vendor-db-integration-intervals                                
+⠼ |         35 | vendor-db-integration-intervals                                
+⠴ |         36 | vendor-db-integration-intervals                                
+⠦ |         37 | vendor-db-integration-intervals                                
+⠙ |         42 | vendor-db-integration-intervals                                
+⠴ |         46 | vendor-db-integration-intervals                                
+⠦ |         47 | vendor-db-integration-intervals                                
+[ws5 mysql] MySQL 8.4.11 
+
+⠇ |         49 | vendor-db-integration-intervals                                
+⠸ |         54 | vendor-db-integration-intervals                                
+⠦ |         57 | vendor-db-integration-intervals                                
+⠏ |         60 | vendor-db-integration-intervals                                
+⠙ |         62 | vendor-db-integration-intervals                                
+⠦ |         67 | vendor-db-integration-intervals                                
+✔ |         71 | vendor-db-integration-intervals [20.4s]
+
+⠏ |          0 | vendor-db-integration-ir-coverage                              
+⠋ |          1 | vendor-db-integration-ir-coverage                              [dsomop-audit] 2026-12-02T07:53:48+0000 method=publication detail={"output":"result","component":"result","passed":false}
+
+⠼ |          5 | vendor-db-integration-ir-coverage                              NOTICE:  drop cascades to 4 other objects
+DETAIL:  drop cascades to table dsomop_it_5393_73e4eab0_results.cohort_definition
+drop cascades to table dsomop_it_5393_73e4eab0_results.cohort
+drop cascades to view dsomop_it_5393_73e4eab0_results.longitudinal_cohort
+drop cascades to view dsomop_it_5393_73e4eab0_results.full_cohort
+
+NOTICE:  drop cascades to 2 other objects
+DETAIL:  drop cascades to table dsomop_it_5393_73e4eab0_vocab.concept
+drop cascades to table dsomop_it_5393_73e4eab0_vocab.concept_ancestor
+
+NOTICE:  drop cascades to 6 other objects
+DETAIL:  drop cascades to table dsomop_it_5393_73e4eab0_cdm.cdm_source
+drop cascades to table dsomop_it_5393_73e4eab0_cdm.person
+drop cascades to table dsomop_it_5393_73e4eab0_cdm.observation_period
+drop cascades to table dsomop_it_5393_73e4eab0_cdm.condition_occurrence
+drop cascades to table dsomop_it_5393_73e4eab0_cdm.concept
+drop cascades to table dsomop_it_5393_73e4eab0_cdm.cohort
+
+
+⠴ |          6 | vendor-db-integration-ir-coverage                              [dsomop-audit] 2026-12-02T07:53:49+0000 method=publication detail={"output":"result","component":"result","passed":false}
+
+⠏ |         10 | vendor-db-integration-ir-coverage                              
+⠋ |         11 | vendor-db-integration-ir-coverage                              [dsomop-audit] 2026-12-02T07:53:49+0000 method=publication detail={"output":"result","component":"result","passed":false}
+
+✔ |         15 | vendor-db-integration-ir-coverage [2.1s]
+
+⠏ |          0 | vendor-db-integration-sql-expr                                 
+⠇ |          9 | vendor-db-integration-sql-expr                                 
+⠼ |         55 | vendor-db-integration-sql-expr                                 
+⠋ |         91 | vendor-db-integration-sql-expr                                 
+[sql-expr conformance] PostgreSQL: family=postgresql engine=postgresql runtime=PostgreSQL 16.14 driver=RPostgres 1.4.10 checks=42
+
+⠏ |        100 | vendor-db-integration-sql-expr                                 
+⠧ |        148 | vendor-db-integration-sql-expr                                 
+[sql-expr conformance] MySQL: family=mysql engine=mysql runtime=MySQL 8.4.11 driver=RMariaDB 1.4.0 checks=42
+
+⠹ |        183 | vendor-db-integration-sql-expr                                 
+⠇ |        219 | vendor-db-integration-sql-expr                                 
+⠇ |        269 | vendor-db-integration-sql-expr                                 
+[sql-expr conformance] MariaDB: family=mysql engine=mariadb runtime=MariaDB 11.4.12 driver=RMariaDB 1.4.0 checks=42
+
+✔ |        273 | vendor-db-integration-sql-expr
+
+⠏ |          0 | vendor-db-integration                                          
+⠴ |         16 | vendor-db-integration                                          
+⠇ |         19 | vendor-db-integration                                          
+⠙ |         32 | vendor-db-integration                                          
+⠴ |         46 | vendor-db-integration                                          
+⠇ |         49 | vendor-db-integration                                          
+⠙ |         62 | vendor-db-integration                                          
+⠼ |         65 | vendor-db-integration                                          
+⠋ |         71 | vendor-db-integration                                          NOTICE:  table "dsomop_vendor_drop_guard_5393" does not exist, skipping
+
+NOTICE:  drop cascades to 4 other objects
+DETAIL:  drop cascades to table dsomop_it_5393_78b3bd5e_results.cohort_definition
+drop cascades to table dsomop_it_5393_78b3bd5e_results.cohort
+drop cascades to view dsomop_it_5393_78b3bd5e_results.longitudinal_cohort
+drop cascades to view dsomop_it_5393_78b3bd5e_results.full_cohort
+
+NOTICE:  drop cascades to 2 other objects
+DETAIL:  drop cascades to table dsomop_it_5393_78b3bd5e_vocab.concept
+drop cascades to table dsomop_it_5393_78b3bd5e_vocab.concept_ancestor
+
+NOTICE:  drop cascades to 8 other objects
+DETAIL:  drop cascades to table dsomop_it_5393_78b3bd5e_cdm.cdm_source
+drop cascades to table dsomop_it_5393_78b3bd5e_cdm.person
+drop cascades to table dsomop_it_5393_78b3bd5e_cdm.observation_period
+drop cascades to table dsomop_it_5393_78b3bd5e_cdm.condition_occurrence
+drop cascades to table dsomop_it_5393_78b3bd5e_cdm.concept
+drop cascades to table dsomop_it_5393_78b3bd5e_cdm.cohort
+drop cascades to materialized view dsomop_it_5393_78b3bd5e_cdm.death
+drop cascades to table dsomop_it_5393_78b3bd5e_cdm.dsomop_vendor_drop_guard_5393
+
+
+⠏ |         80 | vendor-db-integration                                          
+⠇ |         99 | vendor-db-integration                                          
+⠼ |        105 | vendor-db-integration                                          
+⠸ |        124 | vendor-db-integration                                          
+⠸ |        134 | vendor-db-integration                                          
+⠇ |        149 | vendor-db-integration                                          
+⠴ |        156 | vendor-db-integration                                          
+⠼ |        175 | vendor-db-integration                                          
+⠧ |        198 | vendor-db-integration                                          
+⠴ |        216 | vendor-db-integration                                          
+⠼ |        225 | vendor-db-integration                                          [vendor-versions] postgresql server PostgreSQL 16.14 (Debian 16.14-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit; RPostgres 1.4.10; DBI 1.4.0
+
+⠙ |        232 | vendor-db-integration                                          
+⠹ |        233 | vendor-db-integration                                          
+⠦ |        237 | vendor-db-integration                                          
+⠇ |        239 | vendor-db-integration                                          
+⠏ |        240 | vendor-db-integration                                          
+⠹ |        243 | vendor-db-integration                                          
+⠼ |        245 | vendor-db-integration                                          
+⠦ |        247 | vendor-db-integration                                          
+⠏ |        250 | vendor-db-integration                                          
+⠹ |        253 | vendor-db-integration                                          
+⠸ |        254 | vendor-db-integration                                          
+⠦ |        257 | vendor-db-integration                                          
+⠏ |        260 | vendor-db-integration                                          
+⠹ |        263 | vendor-db-integration                                          
+⠦ |        267 | vendor-db-integration                                          
+⠙ |        272 | vendor-db-integration                                          
+⠴ |        276 | vendor-db-integration                                          
+⠇ |        279 | vendor-db-integration                                          
+⠹ |        283 | vendor-db-integration                                          
+⠴ |        286 | vendor-db-integration                                          
+⠇ |        289 | vendor-db-integration                                          
+⠙ |        292 | vendor-db-integration                                          
+⠼ |        295 | vendor-db-integration                                          
+⠧ |        298 | vendor-db-integration                                          
+⠋ |        301 | vendor-db-integration                                          
+⠼ |        305 | vendor-db-integration                                          
+⠧ |        308 | vendor-db-integration                                          
+⠙ |        312 | vendor-db-integration                                          
+⠸ |        314 | vendor-db-integration                                          
+⠧ |        318 | vendor-db-integration                                          
+⠏ |        320 | vendor-db-integration                                          
+⠹ |        323 | vendor-db-integration                                          
+⠴ |        326 | vendor-db-integration                                          
+⠏ |        330 | vendor-db-integration                                          
+⠹ |        333 | vendor-db-integration                                          
+⠴ |        336 | vendor-db-integration                                          
+⠇ |        339 | vendor-db-integration                                          
+⠙ |        342 | vendor-db-integration                                          
+⠴ |        346 | vendor-db-integration                                          
+⠏ |        350 | vendor-db-integration                                          
+⠹ |        353 | vendor-db-integration                                          
+⠴ |        356 | vendor-db-integration                                          
+⠏ |        360 | vendor-db-integration                                          
+⠹ |        363 | vendor-db-integration                                          
+⠦ |        367 | vendor-db-integration                                          
+⠏ |        370 | vendor-db-integration                                          
+⠸ |        374 | vendor-db-integration                                          
+⠦ |        377 | vendor-db-integration                                          
+⠏ |        380 | vendor-db-integration                                          
+⠹ |        383 | vendor-db-integration                                          
+⠴ |        386 | vendor-db-integration                                          
+⠇ |        389 | vendor-db-integration                                          
+⠙ |        392 | vendor-db-integration                                          
+⠴ |        396 | vendor-db-integration                                          
+⠇ |        399 | vendor-db-integration                                          
+⠹ |        403 | vendor-db-integration                                          
+⠼ |        405 | vendor-db-integration                                          
+⠹ |        493 | vendor-db-integration                                          NOTICE:  drop cascades to table dsomop_it_5393_e51d864a_results.achilles_results
+
+NOTICE:  drop cascades to 2 other objects
+DETAIL:  drop cascades to table dsomop_it_5393_e51d864a_vocab.concept
+drop cascades to table dsomop_it_5393_e51d864a_vocab.concept_ancestor
+
+NOTICE:  drop cascades to 11 other objects
+DETAIL:  drop cascades to table dsomop_it_5393_e51d864a_cdm.cdm_source
+drop cascades to table dsomop_it_5393_e51d864a_cdm.person
+drop cascades to table dsomop_it_5393_e51d864a_cdm.observation_period
+drop cascades to table dsomop_it_5393_e51d864a_cdm.condition_occurrence
+drop cascades to table dsomop_it_5393_e51d864a_cdm.drug_exposure
+drop cascades to table dsomop_it_5393_e51d864a_cdm.procedure_occurrence
+drop cascades to table dsomop_it_5393_e51d864a_cdm.measurement
+drop cascades to table dsomop_it_5393_e51d864a_cdm.observation
+drop cascades to table dsomop_it_5393_e51d864a_cdm.visit_occurrence
+drop cascades to table dsomop_it_5393_e51d864a_cdm.device_exposure
+drop cascades to table dsomop_it_5393_e51d864a_cdm.death
+
+[vendor-versions] mysql server 8.4.11; RMariaDB 1.4.0; DBI 1.4.0
+
+⠼ |        495 | vendor-db-integration                                          
+⠴ |        496 | vendor-db-integration                                          
+⠇ |        499 | vendor-db-integration                                          
+⠏ |        500 | vendor-db-integration                                          
+⠙ |        502 | vendor-db-integration                                          
+⠸ |        504 | vendor-db-integration                                          
+⠴ |        506 | vendor-db-integration                                          
+⠧ |        508 | vendor-db-integration                                          
+⠏ |        510 | vendor-db-integration                                          
+⠙ |        512 | vendor-db-integration                                          
+⠼ |        515 | vendor-db-integration                                          
+⠴ |        516 | vendor-db-integration                                          
+⠦ |        517 | vendor-db-integration                                          
+⠇ |        519 | vendor-db-integration                                          
+⠏ |        520 | vendor-db-integration                                          
+⠙ |        522 | vendor-db-integration                                          
+⠸ |        524 | vendor-db-integration                                          
+⠴ |        526 | vendor-db-integration                                          
+⠧ |        528 | vendor-db-integration                                          
+⠋ |        531 | vendor-db-integration                                          
+⠸ |        534 | vendor-db-integration                                          
+⠴ |        536 | vendor-db-integration                                          
+⠧ |        538 | vendor-db-integration                                          
+⠏ |        540 | vendor-db-integration                                          
+⠙ |        542 | vendor-db-integration                                          
+⠼ |        545 | vendor-db-integration                                          
+⠧ |        548 | vendor-db-integration                                          
+⠏ |        550 | vendor-db-integration                                          
+⠹ |        553 | vendor-db-integration                                          
+⠼ |        555 | vendor-db-integration                                          
+⠦ |        557 | vendor-db-integration                                          
+⠇ |        559 | vendor-db-integration                                          
+⠋ |        561 | vendor-db-integration                                          
+⠹ |        563 | vendor-db-integration                                          
+⠴ |        566 | vendor-db-integration                                          
+⠇ |        569 | vendor-db-integration                                          
+⠋ |        571 | vendor-db-integration                                          
+⠸ |        574 | vendor-db-integration                                          
+⠴ |        576 | vendor-db-integration                                          
+⠦ |        577 | vendor-db-integration                                          
+⠇ |        579 | vendor-db-integration                                          
+⠙ |        582 | vendor-db-integration                                          
+⠸ |        584 | vendor-db-integration                                          
+⠴ |        586 | vendor-db-integration                                          
+⠇ |        589 | vendor-db-integration                                          
+⠙ |        592 | vendor-db-integration                                          
+⠸ |        594 | vendor-db-integration                                          
+⠴ |        596 | vendor-db-integration                                          
+⠧ |        598 | vendor-db-integration                                          
+⠏ |        600 | vendor-db-integration                                          
+⠙ |        602 | vendor-db-integration                                          
+⠸ |        604 | vendor-db-integration                                          
+⠴ |        606 | vendor-db-integration                                          
+⠇ |        609 | vendor-db-integration                                          
+⠙ |        612 | vendor-db-integration                                          
+⠸ |        614 | vendor-db-integration                                          
+⠴ |        616 | vendor-db-integration                                          
+⠧ |        618 | vendor-db-integration                                          
+⠋ |        621 | vendor-db-integration                                          
+⠸ |        624 | vendor-db-integration                                          
+⠴ |        626 | vendor-db-integration                                          
+⠇ |        629 | vendor-db-integration                                          
+⠋ |        631 | vendor-db-integration                                          
+⠹ |        633 | vendor-db-integration                                          
+⠴ |        636 | vendor-db-integration                                          
+⠇ |        639 | vendor-db-integration                                          
+⠋ |        641 | vendor-db-integration                                          
+⠹ |        643 | vendor-db-integration                                          
+⠼ |        645 | vendor-db-integration                                          
+⠧ |        648 | vendor-db-integration                                          
+⠏ |        650 | vendor-db-integration                                          
+⠙ |        652 | vendor-db-integration                                          
+⠼ |        655 | vendor-db-integration                                          
+⠧ |        658 | vendor-db-integration                                          
+⠏ |        660 | vendor-db-integration                                          
+⠹ |        663 | vendor-db-integration                                          
+⠴ |        666 | vendor-db-integration                                          
+⠧ |        668 | vendor-db-integration                                          
+⠴ |        756 | vendor-db-integration                                          [vendor-versions] mariadb server 11.4.12-MariaDB-ubu2404; RMariaDB 1.4.0; DBI 1.4.0
+
+⠧ |        758 | vendor-db-integration                                          
+⠇ |        759 | vendor-db-integration                                          
+⠹ |        763 | vendor-db-integration                                          
+⠼ |        765 | vendor-db-integration                                          
+⠦ |        767 | vendor-db-integration                                          
+⠏ |        770 | vendor-db-integration                                          
+⠹ |        773 | vendor-db-integration                                          
+⠸ |        774 | vendor-db-integration                                          
+⠧ |        778 | vendor-db-integration                                          
+⠇ |        779 | vendor-db-integration                                          
+⠏ |        780 | vendor-db-integration                                          
+⠹ |        783 | vendor-db-integration                                          
+⠼ |        785 | vendor-db-integration                                          
+⠧ |        788 | vendor-db-integration                                          
+⠏ |        790 | vendor-db-integration                                          
+⠹ |        793 | vendor-db-integration                                          
+⠴ |        796 | vendor-db-integration                                          
+⠧ |        798 | vendor-db-integration                                          
+⠋ |        801 | vendor-db-integration                                          
+⠹ |        803 | vendor-db-integration                                          
+⠴ |        806 | vendor-db-integration                                          
+⠇ |        809 | vendor-db-integration                                          
+⠙ |        812 | vendor-db-integration                                          
+⠸ |        814 | vendor-db-integration                                          
+⠦ |        817 | vendor-db-integration                                          
+⠇ |        819 | vendor-db-integration                                          
+⠙ |        822 | vendor-db-integration                                          
+⠸ |        824 | vendor-db-integration                                          
+⠴ |        826 | vendor-db-integration                                          
+⠇ |        829 | vendor-db-integration                                          
+⠙ |        832 | vendor-db-integration                                          
+⠼ |        835 | vendor-db-integration                                          
+⠧ |        838 | vendor-db-integration                                          
+⠏ |        840 | vendor-db-integration                                          
+⠙ |        842 | vendor-db-integration                                          
+⠼ |        845 | vendor-db-integration                                          
+⠦ |        847 | vendor-db-integration                                          
+⠇ |        849 | vendor-db-integration                                          
+⠋ |        851 | vendor-db-integration                                          
+⠹ |        853 | vendor-db-integration                                          
+⠴ |        856 | vendor-db-integration                                          
+⠧ |        858 | vendor-db-integration                                          
+⠏ |        860 | vendor-db-integration                                          
+⠹ |        863 | vendor-db-integration                                          
+⠴ |        866 | vendor-db-integration                                          
+⠧ |        868 | vendor-db-integration                                          
+⠏ |        870 | vendor-db-integration                                          
+⠹ |        873 | vendor-db-integration                                          
+⠴ |        876 | vendor-db-integration                                          
+⠧ |        878 | vendor-db-integration                                          
+⠏ |        880 | vendor-db-integration                                          
+⠹ |        883 | vendor-db-integration                                          
+⠴ |        886 | vendor-db-integration                                          
+⠧ |        888 | vendor-db-integration                                          
+⠋ |        891 | vendor-db-integration                                          
+⠹ |        893 | vendor-db-integration                                          
+⠼ |        895 | vendor-db-integration                                          
+⠦ |        897 | vendor-db-integration                                          
+⠇ |        899 | vendor-db-integration                                          
+⠙ |        902 | vendor-db-integration                                          
+⠸ |        904 | vendor-db-integration                                          
+⠴ |        906 | vendor-db-integration                                          
+⠇ |        909 | vendor-db-integration                                          
+⠙ |        912 | vendor-db-integration                                          
+⠸ |        914 | vendor-db-integration                                          
+⠼ |        915 | vendor-db-integration                                          
+⠧ |        918 | vendor-db-integration                                          
+⠋ |        921 | vendor-db-integration                                          
+⠹ |        923 | vendor-db-integration                                          
+⠼ |        925 | vendor-db-integration                                          
+⠦ |        927 | vendor-db-integration                                          
+⠏ |        930 | vendor-db-integration                                          
+⠋ |        931 | vendor-db-integration                                          
+⠇ |        1019 | vendor-db-integration                                         
+✔ |        1020 | vendor-db-integration [47.1s]
+
+══ Results ═════════════════════════════════════════════════════════════════════
+Duration: 70.6 s
+
+[ FAIL 0 | WARN 0 | SKIP 0 | PASS 1379 ]
+
+vendor-db-integration: 14 tests, 1379 expectations: 0 failed, 0 skipped, 0 errors, 0 warnings, 1379 passed
