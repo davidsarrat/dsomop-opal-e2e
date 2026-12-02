@@ -1,0 +1,9 @@
+{
+  "phase": "candidate",
+  "seconds": {
+    "baseline": 1.225,
+    "panel": 4.124
+  },
+  "max_memory_rows": {},
+  "version": "2.10.13"
+}
