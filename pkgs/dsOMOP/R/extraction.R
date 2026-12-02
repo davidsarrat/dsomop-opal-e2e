@@ -1801,13 +1801,13 @@
 #'
 #' @param handle CDM handle
 #' @param sql Character; SQL to execute
+#' @param category_columns Additional category aliases requiring stable SQLite types.
 #' @return Data frame
 #' @keywords internal
-.executeQuery <- function(handle, sql) {
-  .dsomopSnapshotReadSql(handle, sql)
-  result <- .withDbReconnect(handle, function(conn) DBI::dbGetQuery(conn, sql))
+.executeQuery <- function(handle, sql, category_columns = character()) {
+  result <- .coerce_integer64(.readCategoryQuery(handle, sql, category_columns))
   names(result) <- tolower(names(result))
-  .coerce_integer64(result)
+  result
 }
 
 .arrowAvailable <- function() {
@@ -1945,13 +1945,14 @@
       unlink(output_path, recursive = TRUE)
     }
   }, add = TRUE)
-  if (!is.null(ctx)) .dsomopSnapshotReadSql(ctx$handle, sql)
+  read_handle <- if (is.null(ctx)) .categoryConnectionHandle(conn) else ctx$handle
+  normalize <- .categoryQueryBoundary(read_handle, sql)
   rs <- DBI::dbSendQuery(conn, sql)
 
   # Capture the result schema without consuming rows. A disclosure-safe query
   # may legitimately be empty; it must still produce a valid, readable staged
   # file rather than a descriptor pointing at a non-existent path.
-  empty <- DBI::dbFetch(rs, n = 0L)
+  empty <- normalize(DBI::dbFetch(rs, n = 0L))
   names(empty) <- tolower(names(empty))
   empty <- .coerce_integer64(empty, stable = TRUE)
   if (!is.null(chunk_fn)) empty <- chunk_fn(empty)
@@ -1980,7 +1981,7 @@
   }
 
   repeat {
-    chunk <- DBI::dbFetch(rs, n = chunk_size)
+    chunk <- normalize(DBI::dbFetch(rs, n = chunk_size))
     if (nrow(chunk) == 0L) break
 
     names(chunk) <- tolower(names(chunk))
