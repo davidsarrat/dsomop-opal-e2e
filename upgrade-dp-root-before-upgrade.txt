@@ -1,0 +1,6 @@
+version=2.10.12
+noise_key_id=dpk_2ad297f803030fb9fbf25032553f59c60839930e
+file=secrets/dp_noise_root | 32 | 600 | 2026-12-02T13:45:52.342
+file=secrets/dp_noise_root.lock | 0 | 600 | 2026-12-02T13:45:52.337
+file=secrets/pseudonym_root | 32 | 600 | 2026-12-02T13:45:50.843
+file=secrets/pseudonym_root.lock | 0 | 600 | 2026-12-02T13:45:50.836
