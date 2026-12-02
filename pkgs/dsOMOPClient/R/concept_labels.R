@@ -1,3 +1,38 @@
+# Integral database concept IDs have one decimal identity, including drivers
+# that return REAL/DECIMAL values as text. Never truncate a fractional/invalid
+# value or reinterpret an arbitrary category as an ID. The OMOP concept range
+# is exactly representable in a double; larger strings retain their text.
+.conceptIdKey <- function(x) {
+  out <- as.character(x)
+  if (is.numeric(x) && !inherits(x, "integer64")) {
+    whole <- !is.na(x) & is.finite(x) & x >= 0 & x <= 2147483647 & x == trunc(x)
+    out[whole] <- sprintf("%.0f", x[whole])
+    out[!is.na(x) & !whole] <- sprintf("%.17g", x[!is.na(x) & !whole])
+    return(out)
+  }
+  numeric_text <- !is.na(out) & grepl("^[+]?[0-9]+([.][0-9]*)?([eE][+-]?[0-9]+)?$", out)
+  out[numeric_text] <- vapply(out[numeric_text], function(text) {
+    pieces <- strsplit(sub("^[+]", "", text), "[eE]")[[1L]]
+    exponent <- if (length(pieces) == 2L) suppressWarnings(as.numeric(pieces[[2L]])) else 0
+    decimal <- strsplit(pieces[[1L]], ".", fixed = TRUE)[[1L]]
+    fraction <- if (length(decimal) == 2L) decimal[[2L]] else ""
+    digits <- sub("^0+", "", paste0(decimal[[1L]], fraction))
+    if (!nzchar(digits)) return("0")
+    shift <- exponent - nchar(fraction)
+    if (!is.finite(shift)) return(text)
+    if (shift < 0) {
+      cut <- nchar(digits) + shift
+      if (cut < 1L || !grepl("^0+$", substring(digits, cut + 1L))) return(text)
+      digits <- substring(digits, 1L, cut)
+    } else {
+      if (nchar(digits) + shift > 10L) return(text)
+      digits <- paste0(digits, strrep("0", shift))
+    }
+    if (nchar(digits) > 10L || (nchar(digits) == 10L && digits > "2147483647")) text else digits
+  }, "", USE.NAMES = FALSE)
+  out
+}
+
 # Explicit R names are classified under a common UTF-8 locale on both ends.
 .conceptValidNames <- function(x) {
   previous <- Sys.getlocale("LC_CTYPE")

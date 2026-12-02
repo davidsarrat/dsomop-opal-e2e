@@ -113,6 +113,8 @@ test_that("OHDSI readers preserve protected distributions and disabled-tool erro
     session$setInputs(ids = "1,2", domain = "Condition", table = "results", tool = "dqd",
       columns = "check_name,count_value", filters = '{"check_name":"test"}', order = "", limit = 25)
     for (i in seq_along(views)) {
+      if (views[[i]] == "ohdsi.summary") calls$value <- dsomop_result(
+        list(a = list(dqd = list(tool_name = "Data Quality Dashboard", available = FALSE))))
       session$setInputs(view = views[[i]], run = i)
       expect_identical(tail(calls$log, 1)[[1]]$name, paste0("ds.omop.", views[[i]]))
       expect_null(result()$error)
@@ -133,5 +135,9 @@ test_that("settings read server policy and pass the chosen connections", {
     expect_identical(tail(calls$log, 1)[[1]]$args$datasources, list(b = "fake-b"))
     expect_match(output$disclosure$html, "Pooled")
     expect_length(state$history, 2)
+    expect_match(output$disclosure$html, "Disclosure settings and cross-site compatibility", fixed = TRUE)
+    expect_match(output$history$html, "Show 2 recorded calls", fixed = TRUE)
+    expect_false(grepl("<details open", output$disclosure$html, fixed = TRUE))
+    expect_false(grepl("<details open", output$history$html, fixed = TRUE))
   })
 })
