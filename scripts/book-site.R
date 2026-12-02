@@ -1,5 +1,9 @@
 # The site consumes committed, precomputed Markdown; no connection is opened.
-stopifnot(length(list.files("vignettes", "^book-.*\\.Rmd$")) == 25L)
+# Every committed book chapter is precomputed and listed in the site index (the book grows with releases).
+book <- sub("\\.Rmd$", "", list.files("vignettes", "^book-.*\\.Rmd$"))
+stopifnot(length(book) >= 25L)
+index <- readLines("_pkgdown.yml")
+stopifnot(all(vapply(book, function(b) any(grepl(paste0("^\\s*- ", b, "\\s*$"), index)), logical(1))))
 for (path in list.files("vignettes", "^book-.*\\.Rmd$", full.names=TRUE)) {
   stopifnot(!any(grepl("^```\\{r", readLines(path))))
 }
