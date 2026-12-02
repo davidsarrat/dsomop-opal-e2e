@@ -1,0 +1,2 @@
+Error: length(list.files("vignettes", "^book-.*\\.Rmd$")) == 25L is not TRUE
+Execution halted
