@@ -1,0 +1,15 @@
+"file","context","test","nb","failed","skipped","error","warning","passed","real"
+"test-vendor-db-integration-intervals.R","vendor-db-integration-intervals","WS-5 eras, stockpiles, coverage and anchors execute on the configured vendor servers",46,0,FALSE,FALSE,0,46,23.966
+"test-vendor-db-integration-intervals.R","vendor-db-integration-intervals","MySQL 8.4: a stockpile with min_days > 0 reads its session table once per statement (A-20 (l))",25,0,FALSE,FALSE,0,25,7.697
+"test-vendor-db-integration-ir-coverage.R","vendor-db-integration-ir-coverage","legacy index coverage drops ambiguous candidates on PostgreSQL",5,0,FALSE,FALSE,0,5,0.737000000000002
+"test-vendor-db-integration-ir-coverage.R","vendor-db-integration-ir-coverage","legacy index coverage drops ambiguous candidates on MySQL",5,0,FALSE,FALSE,0,5,1.25700000000001
+"test-vendor-db-integration-ir-coverage.R","vendor-db-integration-ir-coverage","legacy index coverage drops ambiguous candidates on MariaDB",5,0,FALSE,FALSE,0,5,0.392000000000003
+"test-vendor-db-integration-sql-expr.R","vendor-db-integration-sql-expr","typed SQL helpers execute on live PostgreSQL",91,0,FALSE,FALSE,0,91,0.603999999999999
+"test-vendor-db-integration-sql-expr.R","vendor-db-integration-sql-expr","typed SQL helpers execute on live MySQL",91,0,FALSE,FALSE,0,91,0.678000000000004
+"test-vendor-db-integration-sql-expr.R","vendor-db-integration-sql-expr","typed SQL helpers execute on live MariaDB",91,0,FALSE,FALSE,0,91,0.530999999999999
+"test-vendor-db-integration.R","vendor-db-integration","PostgreSQL executes the separated OMOP namespace contract",79,0,FALSE,FALSE,0,79,6.405
+"test-vendor-db-integration.R","vendor-db-integration","MySQL executes the separated OMOP database contract",76,0,FALSE,FALSE,0,76,6.23
+"test-vendor-db-integration.R","vendor-db-integration","MariaDB executes the separated OMOP database contract",76,0,FALSE,FALSE,0,76,2.512
+"test-vendor-db-integration.R","vendor-db-integration","PostgreSQL executes every live Achilles catalogue entry",263,0,FALSE,FALSE,0,263,19.803
+"test-vendor-db-integration.R","vendor-db-integration","MySQL executes every live Achilles catalogue entry",263,0,FALSE,FALSE,0,263,26.791
+"test-vendor-db-integration.R","vendor-db-integration","MariaDB executes every live Achilles catalogue entry",263,0,FALSE,FALSE,0,263,23.368
